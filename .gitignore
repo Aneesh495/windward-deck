@@ -1,0 +1,11 @@
+/target/
+/dist_pkg/
+/evidence/
+/.venv-ref/
+**/*.rs.bk
+*.DS_Store
+*.swp
+*.swo
+/artifacts/
+*.profraw
+*.profdata
