@@ -1,0 +1,12 @@
+[package]
+name = "wd-math"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Geodetic, aerospace attitude, ISA atmosphere, turbulence, and lookup-table math for Windward Deck"
+
+[dependencies]
+serde = { workspace = true }
+thiserror = { workspace = true }
+rand = { workspace = true }
+rand_chacha = { workspace = true }
