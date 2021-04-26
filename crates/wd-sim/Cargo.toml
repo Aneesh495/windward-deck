@@ -1,0 +1,14 @@
+[package]
+name = "wd-sim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Fixed-delta 6-DoF rigid-body flight dynamics, BEMT rotorcraft autorotation, ground contact, electrical/fuel state, and JSBSim reference comparator"
+
+[dependencies]
+wd-math = { path = "../wd-math" }
+wd-aircraft = { path = "../wd-aircraft" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }

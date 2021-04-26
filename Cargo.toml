@@ -4,6 +4,7 @@ resolver = "2"
 members = [
     "crates/wd-math",
     "crates/wd-aircraft",
+    "crates/wd-sim",
 ]
 
 [workspace.package]

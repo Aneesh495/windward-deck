@@ -1,0 +1,15 @@
+//! 120 Hz 6-DoF civilian fixed-wing and rotary-wing flight simulation core.
+
+pub mod fixed_wing;
+pub mod ground;
+pub mod integrator;
+pub mod jsbsim_ref;
+pub mod rotorcraft;
+pub mod state;
+
+pub use integrator::{FlightSimulator, SimSnapshot, FIXED_SIM_DT};
+pub use jsbsim_ref::{run_jsbsim_reference_suite, JsbsimCaseResult, JsbsimReferenceReport};
+pub use state::{
+    ControlInputs, CrashReason, FlatTerrain, GearContactTelemetry, RigidBodyState, SimError,
+    SimProfile, SimTelemetry, TerrainSample, TerrainSurfaceQuery, TimeAccel,
+};
