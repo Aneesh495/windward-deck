@@ -1,0 +1,13 @@
+[package]
+name = "wd-aircraft"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Versioned civilian fixed-wing and rotorcraft specifications, aerodynamic tables, provenance, and Khronos glTF 2.0 mesh generator"
+
+[dependencies]
+wd-math = { path = "../wd-math" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }

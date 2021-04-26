@@ -1,0 +1,15 @@
+//! Aircraft specifications, aerodynamic/rotor models, provenance, and glTF 2.0 3D meshes.
+
+pub mod cockpit_mesh;
+pub mod fleet;
+pub mod gltf;
+pub mod schema;
+
+pub use cockpit_mesh::{CockpitPanelSpec, GaugeMount, MeshSegment};
+pub use fleet::{all_aircraft, get_aircraft_by_id, ShippedAircraftId};
+pub use gltf::{GltfAsset, GltfDocument, MeshPart, MeshPrimitive, SubPartRole, Vertex};
+pub use schema::{
+    AeroTables, AircraftError, AircraftFamily, AircraftSpec, CockpitLimits, ConfigVersion,
+    ElectricalSpec, EngineKind, FuelSpec, GearPointSpec, LandingGearSpec, MassInertiaSpec,
+    PropulsionSpec, ProvenanceRecord, RotorSpec,
+};
