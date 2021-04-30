@@ -1,0 +1,24 @@
+digraph PhysicsLoop {
+  rankdir=TB;
+  node [shape=box, style="rounded,filled", fillcolor="#f2f7f2", color="#2d6a4f", fontname="Helvetica"];
+  edge [color="#2d6a4f", fontname="Helvetica"];
+
+  in [label="Sanitized ControlInputs\n(Assisted / Advanced)"];
+  atm [label="ISA Atmosphere + WindField + Dryden Turbulence"];
+  branch [label="AircraftFamily Dispatch", shape=diamond, fillcolor="#fff8e6", color="#9c6b00"];
+  fw [label="Fixed-Wing Aero + Propwash + Gear/Spoiler"];
+  rw [label="BEMT Rotor + Glauert Inflow + VRS + Autorotation"];
+  gnd [label="Multi-Point Spring-Damper Gear/Skid Contact"];
+  rk4 [label="120 Hz RK4 Rigid-Body Integrator + Fuel/Elec"];
+  tel [label="SimTelemetry + Energy Accounting + Snapshot"];
+
+  in -> branch;
+  atm -> fw;
+  atm -> rw;
+  branch -> fw [label="Fixed-Wing"];
+  branch -> rw [label="Rotorcraft"];
+  fw -> gnd;
+  rw -> gnd;
+  gnd -> rk4;
+  rk4 -> tel;
+}

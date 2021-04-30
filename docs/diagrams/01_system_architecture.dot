@@ -1,0 +1,18 @@
+digraph WindwardArchitecture {
+  rankdir=LR;
+  node [shape=box, style="rounded,filled", fillcolor="#eef3f8", color="#345678", fontname="Helvetica"];
+  edge [color="#345678", fontname="Helvetica"];
+
+  n0 [label="Scenery & Aircraft Loaders\n(wd-aircraft, wd-scenery)"];
+  n1 [label="120 Hz Flight & Weather Sim\n(wd-math, wd-sim)"];
+  n2 [label="Cockpit, Controls & Audio\n(wd-controls, wd-cockpit, wd-audio)"];
+  n3 [label="Renderers, School & Replays\n(wd-render-soft, wd-render-gpu, wd-missions)"];
+  V  [label="Independent Evidence Verifier\n(wd-verify & negative controls)", fillcolor="#f9efe6", color="#8c4a1a"];
+
+  n0 -> n1 [label="TerrainQuery + AircraftSpec"];
+  n1 -> n2 [label="SimTelemetry + RigidBodyState"];
+  n2 -> n1 [label="ControlInputs @ 120 Hz"];
+  n2 -> n3 [label="Cockpit & Camera State"];
+  n0 -> V [style=dashed, label="Provenance & Hashes"];
+  n3 -> V [style=dashed, label="Frames, Replays & Missions"];
+}
