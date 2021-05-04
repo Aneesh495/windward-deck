@@ -5,6 +5,7 @@ members = [
     "crates/wd-math",
     "crates/wd-aircraft",
     "crates/wd-sim",
+    "crates/wd-scenery",
 ]
 
 [workspace.package]
