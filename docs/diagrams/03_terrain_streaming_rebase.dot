@@ -1,0 +1,18 @@
+digraph TerrainStreaming {
+  rankdir=LR;
+  node [shape=box, style="rounded,filled", fillcolor="#eef6f9", color="#1f5a73", fontname="Helvetica"];
+  edge [color="#1f5a73", fontname="Helvetica"];
+
+  pos [label="Double-Precision Aircraft NED\n(wd-sim)"];
+  rebase [label="RebaseFrame (4096 m Cell Grid)\nShifts origin when |delta| > 3072 m"];
+  rings [label="Desired Quadtree Ring\nLOD 3 (2 km), LOD 2 (4 km), LOD 1 (8 km)"];
+  lru [label="Bounded LRU Tile Cache\n(max_cached_tiles & max_cache_bytes)"];
+  fb [label="Parent LOD / Fallback Synthesis\n(unloaded_fallback_queries)"];
+  gpu [label="Rebased Float32 Render Mesh\n(wd-render-gpu / wd-render-soft)"];
+
+  pos -> rebase -> rings;
+  rings -> lru [label="Cache Hit / Budgeted Build"];
+  rings -> fb [label="Budget Exceeded / Out of Range"];
+  lru -> gpu;
+  fb -> gpu;
+}
