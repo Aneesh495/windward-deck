@@ -1,0 +1,16 @@
+[package]
+name = "wd-controls"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Bindable HOTAS/joystick profiles, calibration wizard, disconnect safe-hold, head-tracking/free-look, and deterministic 120 Hz replay"
+
+[dependencies]
+wd-math = { path = "../wd-math" }
+wd-aircraft = { path = "../wd-aircraft" }
+wd-sim = { path = "../wd-sim" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+toml = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
