@@ -1,0 +1,17 @@
+digraph ControlsAndReplay {
+  rankdir=LR;
+  node [shape=box, style="rounded,filled", fillcolor="#f4f1fb", color="#4f3b78", fontname="Helvetica"];
+  edge [color="#4f3b78", fontname="Helvetica"];
+
+  raw [label="HOTAS / Gamepad / Keyboard / OpenTrack"];
+  curve [label="AxisCurve + CalibrationWizard\n(Deadzone, Expo, Bounds)"];
+  mon [label="ControllerHealthMonitor\n(Connected vs SafeHold)"];
+  rec [label="FlightRecorder\n(RLE ControlInputs @ 120 Hz + Keyframes)"];
+  sim [label="wd-sim 120 Hz Integrator"];
+  ver [label="FlightReplay::verify_and_replay\n(SHA-256 Match Check)"];
+
+  raw -> curve -> mon -> sim;
+  mon -> rec [label="Per-Tick Input"];
+  sim -> rec [label="2s Keyframes + Final Hash"];
+  rec -> ver;
+}

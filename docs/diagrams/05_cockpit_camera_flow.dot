@@ -1,0 +1,18 @@
+digraph CockpitAndCamera {
+  rankdir=TB;
+  node [shape=box, style="rounded,filled", fillcolor="#eef8f2", color="#236345", fontname="Helvetica"];
+  edge [color="#236345", fontname="Helvetica"];
+
+  sim [label="SimTelemetry + RigidBodyState"];
+  inst [label="CockpitInstruments\n(Pitot-Static Lag, Baro, PAPI, Annunciators)"];
+  chk [label="ChecklistState\n(Auto-Verified Items)"];
+  a11y [label="AccessibilitySettings\n(High Contrast, Scale, Colorblind Cues)"];
+  cam [label="CockpitCamera\n(Cockpit, Chase, Orbit, Tower, Wingtip)"];
+  head [label="HeadLookState\n(Mouse Drag + OpenTrack UDP)"];
+
+  sim -> inst;
+  sim -> chk;
+  a11y -> inst;
+  head -> cam;
+  sim -> cam [label="RebaseFrame Transform"];
+}
