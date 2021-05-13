@@ -196,9 +196,9 @@ impl SceneryWorld {
         let mut prepared = false;
         let mut friction_scale = 1.8;
 
-        // Smooth Hermite airport plateau flattening within 950 m of airport center
+        // Smooth Hermite airport plateau flattening across movement areas (runways, aprons, helipads)
         let r_airport = north_m.hypot(east_m);
-        let plateau_blend = smoothstep(1400.0, 420.0, r_airport);
+        let plateau_blend = smoothstep(2350.0, 1250.0, r_airport);
         elev = elev * (1.0 - plateau_blend) + self.airport.elevation_m * plateau_blend;
 
         // Exact runway & helipad & parking stand surface semantics

@@ -158,9 +158,16 @@ pub fn evaluate_rotorcraft(
         0.0,
     );
 
-    // Main rotor aerodynamic drag torque: profile power + induced power (note: negative lambda_c in autorotation drives the rotor!)
+    // Main rotor aerodynamic drag torque: profile power + induced power.
+    // In windmill-brake descent (autorotation, lambda_c < -0.01), upward flow through
+    // the inner disk drives the rotor (Glauert empirical windmill-brake inflow correction).
     let cq_profile = (solidity * rotor.blade_cd0 / 8.0) * (1.0 + 4.65 * mu * mu);
-    let cq_induced = ct * (lambda_c + lambda_i);
+    let inflow_eff = if lambda_c < -0.01 {
+        lambda_c + 0.42 * lambda_i
+    } else {
+        lambda_c + lambda_i
+    };
+    let cq_induced = ct * inflow_eff;
     let q_aero_nm = (cq_profile + cq_induced) * atm.density_kgm3 * disk_area * v_tip * v_tip * r;
 
     // Engine shaft torque with governor or manual throttle

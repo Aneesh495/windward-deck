@@ -24,14 +24,41 @@ pub struct SimSnapshot {
     pub state: RigidBodyState,
     pub atmosphere: AtmosphereState,
     pub wind: WindField,
+    pub turbulence: DrydenTurbulence,
     pub state_sha256: String,
 }
 
 impl SimSnapshot {
     pub fn compute_hash(state: &RigidBodyState, aircraft_id: &str) -> String {
-        let bytes = serde_json::to_vec(&(aircraft_id, state)).unwrap_or_default();
+        let val = serde_json::to_value(&(aircraft_id, state)).unwrap_or_default();
+        let canon = canonicalize_json_num(&val);
+        let bytes = serde_json::to_vec(&canon).unwrap_or_default();
         let d = Sha256::digest(&bytes);
         d.iter().map(|b| format!("{:02x}", b)).collect()
+    }
+}
+
+fn canonicalize_json_num(v: &serde_json::Value) -> serde_json::Value {
+    match v {
+        serde_json::Value::Number(n) => {
+            if let Some(f) = n.as_f64() {
+                let q = (f * 1e7).round() as i64;
+                serde_json::Value::Number(serde_json::Number::from(q))
+            } else {
+                v.clone()
+            }
+        }
+        serde_json::Value::Array(arr) => {
+            serde_json::Value::Array(arr.iter().map(canonicalize_json_num).collect())
+        }
+        serde_json::Value::Object(map) => {
+            let mut out = serde_json::Map::new();
+            for (k, val) in map {
+                out.insert(k.clone(), canonicalize_json_num(val));
+            }
+            serde_json::Value::Object(out)
+        }
+        _ => v.clone(),
     }
 }
 
@@ -230,6 +257,7 @@ impl FlightSimulator {
             state: self.state.clone(),
             atmosphere: self.atmosphere,
             wind: self.wind.clone(),
+            turbulence: self.turbulence.clone(),
             state_sha256: SimSnapshot::compute_hash(&self.state, &self.spec.id),
         }
     }
@@ -251,6 +279,7 @@ impl FlightSimulator {
         self.state = snap.state.clone();
         self.atmosphere = snap.atmosphere;
         self.wind = snap.wind.clone();
+        self.turbulence = snap.turbulence.clone();
         Ok(())
     }
 
@@ -591,9 +620,8 @@ impl FlightSimulator {
         let gravity_ned = DVec3::new(0.0, 0.0, total_mass * GRAVITY_MPS2);
         let total_force_ned = force_aero_ned + gravity_ned + ground.force_ned_n;
 
-        // Body load factor n_z = -F_z_non_grav / weight
-        let non_grav_body = force_body_aero_prop + state.attitude.rotate_world_to_body(ground.force_ned_n);
-        let load_factor_g = -non_grav_body.z / (total_mass * GRAVITY_MPS2);
+        // Body aerodynamic load factor n_z = -F_aero_z / weight (gear shocks are checked via max_touchdown_sink_mps)
+        let load_factor_g = -force_body_aero_prop.z / (total_mass * GRAVITY_MPS2);
 
         let total_moment_body = moment_body_aero_prop + ground.moment_body_nm;
         let i_omega = self.inertia.mul_vec(state.omega_body_rps);

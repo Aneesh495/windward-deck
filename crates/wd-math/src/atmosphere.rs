@@ -213,7 +213,7 @@ impl WindField {
 }
 
 /// Deterministic first-order Dryden turbulence filter state.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DrydenTurbulence {
     state_vel: DVec3,
     state_omega: DVec3,
