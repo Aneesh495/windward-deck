@@ -346,6 +346,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "wd-audio"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "sha2",
+ "wd-aircraft",
+ "wd-math",
+ "wd-sim",
+]
+
+[[package]]
 name = "wd-cockpit"
 version = "0.1.0"
 dependencies = [
@@ -381,6 +392,21 @@ dependencies = [
  "rand_chacha",
  "serde",
  "thiserror",
+]
+
+[[package]]
+name = "wd-missions"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "wd-aircraft",
+ "wd-controls",
+ "wd-math",
+ "wd-scenery",
+ "wd-sim",
 ]
 
 [[package]]

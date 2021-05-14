@@ -8,6 +8,8 @@ members = [
     "crates/wd-scenery",
     "crates/wd-controls",
     "crates/wd-cockpit",
+    "crates/wd-missions",
+    "crates/wd-audio",
 ]
 
 [workspace.package]

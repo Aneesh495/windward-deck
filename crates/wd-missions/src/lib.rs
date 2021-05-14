@@ -1,0 +1,11 @@
+//! Flight school lessons, 24 authored campaign missions, evaluation, checkpointing, and pilot driver.
+
+pub mod catalog;
+pub mod pilot;
+pub mod runner;
+pub mod state;
+
+pub use catalog::{all_missions, get_mission_by_id, MissionCategory, MissionSpec, StartMode, WaypointGate};
+pub use pilot::{run_demonstration_fixed_wing_crosswind, run_demonstration_helicopter_hover, AutoFlightPilot};
+pub use runner::{MissionCheckpoint, MissionOutcome, MissionRunner};
+pub use state::{CampaignProgress, MissionError, MissionStatus};

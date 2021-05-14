@@ -1,0 +1,17 @@
+[package]
+name = "wd-missions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Flight school lessons (fixed-wing and 3 rotary-wing), 24 authored campaign missions, gate validation, autopilot test driver, and interrupted/restore persistence"
+
+[dependencies]
+wd-math = { path = "../wd-math" }
+wd-aircraft = { path = "../wd-aircraft" }
+wd-sim = { path = "../wd-sim" }
+wd-scenery = { path = "../wd-scenery" }
+wd-controls = { path = "../wd-controls" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
