@@ -1,0 +1,15 @@
+[package]
+name = "wd-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Procedural civilian aviation audio synthesis (piston, turboprop, turbofan, rotor blade-slap, warnings, WAV export)"
+
+[dependencies]
+wd-aircraft = { path = "../wd-aircraft" }
+wd-sim = { path = "../wd-sim" }
+serde = { workspace = true }
+sha2 = { workspace = true }
+
+[dev-dependencies]
+wd-math = { path = "../wd-math" }
