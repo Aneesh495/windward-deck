@@ -1,0 +1,17 @@
+digraph AudioPipeline {
+  rankdir=LR;
+  node [shape=box, style="rounded,filled", fillcolor="#f0f4ff", color="#2b4c7e", fontname="Helvetica"];
+  edge [color="#2b4c7e", fontname="Helvetica"];
+
+  tel [label="SimTelemetry + EngineKind"];
+  eng [label="Engine & Prop Harmonics"];
+  rot [label="Rotor Blade-Slap + VRS Buffet"];
+  warn [label="Stall / Overspeed / Low-RPM Tone"];
+  wind [label="Xorshift Airspeed Wind Noise"];
+  mix [label="PCM i16 Mixer -> AudioMixTelemetry & WAV"];
+
+  tel -> eng -> mix;
+  tel -> rot -> mix;
+  tel -> warn -> mix;
+  tel -> wind -> mix;
+}

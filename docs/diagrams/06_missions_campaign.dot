@@ -1,0 +1,16 @@
+digraph MissionsCampaign {
+  rankdir=LR;
+  node [shape=box, style="rounded,filled", fillcolor="#fff5eb", color="#9c4221", fontname="Helvetica"];
+  edge [color="#9c4221", fontname="Helvetica"];
+
+  cat [label="Mission Catalog\n(8 Lessons + 16 Campaign = 24)"];
+  val [label="Terrain-Safe Gate Validator\n(AGL >= 8 m)"];
+  run [label="MissionRunner\n(StartMode, Gates, Hover Box, Touchdown)"];
+  ckpt [label="MissionCheckpoint\n(Atomic Temp+Rename + SHA-256)"];
+  out [label="MissionOutcome + FlightReplay\n(Airborne s, Crash Flags, Score)"];
+
+  cat -> val -> run;
+  run -> ckpt [label="Interrupt / Restore"];
+  ckpt -> run;
+  run -> out;
+}
