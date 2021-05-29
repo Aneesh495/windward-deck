@@ -10,6 +10,7 @@ members = [
     "crates/wd-cockpit",
     "crates/wd-missions",
     "crates/wd-audio",
+    "crates/wd-render-soft",
 ]
 
 [workspace.package]

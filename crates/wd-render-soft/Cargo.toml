@@ -1,0 +1,20 @@
+[package]
+name = "wd-render-soft"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Deterministic CPU 3D software reference renderer with Z-buffering, sky/terrain/runway/aircraft rasterization, and cockpit HUD"
+
+[dependencies]
+wd-math = { path = "../wd-math" }
+wd-aircraft = { path = "../wd-aircraft" }
+wd-sim = { path = "../wd-sim" }
+wd-scenery = { path = "../wd-scenery" }
+wd-cockpit = { path = "../wd-cockpit" }
+serde = { workspace = true }
+sha2 = { workspace = true }
+png = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+wd-controls = { path = "../wd-controls" }
