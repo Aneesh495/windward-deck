@@ -1,0 +1,17 @@
+digraph RenderingPipeline {
+  rankdir=TB;
+  node [shape=box, style="rounded,filled", fillcolor="#eef2ff", color="#3b4990", fontname="Helvetica"];
+  edge [color="#3b4990", fontname="Helvetica"];
+
+  src [label="Rebased TerrainTiles + GltfAsset + SkyLightingState + CameraPose"];
+  soft [label="wd-render-soft\n(CPU Z-Buffered Rasterizer + Bitmap HUD)"];
+  gpu_sh [label="wd-render-gpu Pass 1\n(2048x2048 Shadow Depth Map)"];
+  gpu_sky [label="wd-render-gpu Pass 2a\n(sky.wgsl Atmospheric Scattering)"];
+  gpu_wld [label="wd-render-gpu Pass 2b\n(world.wgsl PCF Shadows + Fog + Emissives)"];
+  out_s [label="SoftFrameOutput PNG + SHA-256"];
+  out_g [label="GpuFrameOutput PNG + AdapterMetadata / Live Window"];
+
+  src -> soft -> out_s;
+  src -> gpu_sh -> gpu_wld;
+  src -> gpu_sky -> gpu_wld -> out_g;
+}
