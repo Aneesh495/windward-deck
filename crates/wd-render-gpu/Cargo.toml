@@ -1,0 +1,23 @@
+[package]
+name = "wd-render-gpu"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Hardware wgpu 3D renderer (Metal/Vulkan/GL) with directional shadow maps, atmospheric sky, terrain, glTF aircraft, and offscreen PNG readback"
+
+[dependencies]
+wd-math = { path = "../wd-math" }
+wd-aircraft = { path = "../wd-aircraft" }
+wd-sim = { path = "../wd-sim" }
+wd-scenery = { path = "../wd-scenery" }
+wd-cockpit = { path = "../wd-cockpit" }
+wgpu = { workspace = true }
+bytemuck = { workspace = true }
+pollster = "0.4"
+serde = { workspace = true }
+sha2 = { workspace = true }
+png = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+wd-controls = { path = "../wd-controls" }
