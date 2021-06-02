@@ -12,6 +12,7 @@ members = [
     "crates/wd-audio",
     "crates/wd-render-soft",
     "crates/wd-render-gpu",
+    "crates/wd-app",
 ]
 
 [workspace.package]

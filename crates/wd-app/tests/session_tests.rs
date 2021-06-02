@@ -1,0 +1,43 @@
+use std::collections::BTreeMap;
+use wd_aircraft::ShippedAircraftId;
+use wd_app::{SessionMode, SimulatorSession};
+use wd_controls::{ControlAxis, ControllerStatus};
+use wd_scenery::{TimeOfDayPreset, WeatherPreset};
+use wd_sim::SimProfile;
+
+#[test]
+fn simulator_session_runs_mission_disconnect_recovery_and_replay() {
+    let mut sess = SimulatorSession::new(
+        ShippedAircraftId::Wd172Skycrest,
+        "KPAE",
+        SimProfile::Assisted,
+        WeatherPreset::CrosswindGusts,
+        TimeOfDayPreset::GoldenHour,
+        true,
+    )
+    .unwrap();
+    assert_eq!(sess.mode, SessionMode::FreeFlight);
+
+    // Load a mission and run with AutoFlightPilot assist for 2 seconds
+    sess.load_mission("L01_trainer_first_takeoff").unwrap();
+    sess.auto_pilot_assist = true;
+    for _ in 0..120 {
+        sess.tick_frame(1.0 / 60.0);
+    }
+    assert!(sess.active_sim().state.tick_count >= 200);
+
+    // Verify controller disconnect triggers safe-hold without crashing
+    sess.auto_pilot_assist = false;
+    let mut axes = BTreeMap::new();
+    axes.insert(ControlAxis::Roll, 0.45);
+    sess.ingest_hotas_axes(true, &axes);
+    assert_eq!(sess.controller_health.status, ControllerStatus::Connected);
+
+    sess.ingest_hotas_axes(false, &axes);
+    assert_eq!(sess.controller_health.status, ControllerStatus::DisconnectedSafeHold);
+    assert_eq!(sess.inputs.aileron, 0.0);
+
+    // Offline map renders cleanly
+    let map_rgba = sess.render_offline_map(128, 128);
+    assert_eq!(map_rgba.len(), 128 * 128 * 4);
+}

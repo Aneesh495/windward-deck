@@ -1,0 +1,452 @@
+//! Shared SimulatorSession wiring physics, scenery streaming, controls, cockpit, missions, and telemetry.
+
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::time::Instant;
+use wd_aircraft::{get_aircraft_by_id, AircraftSpec, CockpitPanelSpec, GltfAsset, ShippedAircraftId};
+use wd_audio::{AudioMixTelemetry, ProceduralAudioEngine};
+use wd_cockpit::{
+    AccessibilitySettings, CameraMode, ChecklistPhase, ChecklistState, CockpitCamera,
+    CockpitInstruments,
+};
+use wd_controls::{
+    CalibrationWizard, ControlAxis, ControlBindingProfile, ControllerHealthMonitor,
+    ControllerStatus, FlightRecorder, FlightReplay, HeadLookState,
+};
+use wd_math::DVec3;
+use wd_missions::{
+    get_mission_by_id, AutoFlightPilot, CampaignProgress, MissionOutcome, MissionRunner,
+    MissionSpec,
+};
+use wd_render_gpu::{build_scene_buffers, GpuSceneData};
+use wd_scenery::{
+    get_airport_by_icao, render_offline_map_rgba, AirportSpec, OfflineMapStyle, PapiIndication,
+    SceneryWorld, SkyLightingState, StreamingBudget, TerrainStreamer, TimeOfDayPreset,
+    WeatherCondition, WeatherPreset,
+};
+use wd_sim::{ControlInputs, FlightSimulator, SimProfile, FIXED_SIM_DT};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SessionMode {
+    FreeFlight,
+    Mission,
+    ReplayPlayback,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct FramePacingMetrics {
+    pub last_sim_step_ms: f64,
+    pub worst_sim_step_ms: f64,
+    pub last_stream_update_ms: f64,
+    pub worst_stream_update_ms: f64,
+    pub last_render_ms: f64,
+    pub worst_render_ms: f64,
+    pub total_frames: u64,
+}
+
+pub struct SimulatorSession {
+    pub mode: SessionMode,
+    pub paused: bool,
+    pub auto_pilot_assist: bool,
+    pub spec: AircraftSpec,
+    pub gltf_asset: GltfAsset,
+    pub cockpit_panel: CockpitPanelSpec,
+    pub airport: AirportSpec,
+    pub world: SceneryWorld,
+    pub streamer: TerrainStreamer,
+    pub weather: WeatherCondition,
+    pub lighting: SkyLightingState,
+    pub sim: FlightSimulator,
+    pub inputs: ControlInputs,
+    pub binding_profile: ControlBindingProfile,
+    pub controller_health: ControllerHealthMonitor,
+    pub calibration_wizard: CalibrationWizard,
+    pub head_look: HeadLookState,
+    pub camera: CockpitCamera,
+    pub instruments: CockpitInstruments,
+    pub checklist: ChecklistState,
+    pub a11y: AccessibilitySettings,
+    pub audio: ProceduralAudioEngine,
+    pub last_audio_mix: Option<AudioMixTelemetry>,
+    pub mission_runner: Option<MissionRunner>,
+    pub last_mission_outcome: Option<MissionOutcome>,
+    pub campaign_progress: CampaignProgress,
+    pub recorder: Option<FlightRecorder>,
+    pub active_replay: Option<FlightReplay>,
+    pub replay_tick_cursor: usize,
+    pub track_history_ned: Vec<DVec3>,
+    pub kollsman_inhg: f64,
+    pub pacing: FramePacingMetrics,
+    sim_accum_s: f64,
+}
+
+impl SimulatorSession {
+    pub fn new(
+        aircraft_id: ShippedAircraftId,
+        airport_icao: &str,
+        profile: SimProfile,
+        weather_preset: WeatherPreset,
+        time_of_day: TimeOfDayPreset,
+        spawn_on_parking_stand: bool,
+    ) -> Result<Self, String> {
+        let spec = get_aircraft_by_id(aircraft_id.as_str()).map_err(|e| e.to_string())?;
+        let gltf_asset = GltfAsset::generate_for_aircraft(&spec).map_err(|e| e.to_string())?;
+        let cockpit_panel = CockpitPanelSpec::for_aircraft(&spec);
+        let airport = get_airport_by_icao(airport_icao).map_err(|e| e.to_string())?;
+        let world = SceneryWorld::for_airport(airport.clone());
+        let rwy = airport.primary_runway();
+        let weather = WeatherCondition::from_presets(
+            weather_preset,
+            time_of_day,
+            rwy.end_a.heading_true_deg,
+        );
+        let lighting = weather.compute_lighting();
+
+        let mut sim = FlightSimulator::new(
+            spec.clone(),
+            profile,
+            weather.atmosphere,
+            weather.wind.clone(),
+            2026,
+        )
+        .map_err(|e| e.to_string())?;
+
+        if spec.family.is_rotorcraft() {
+            if let Some(pad) = airport.helipads.first() {
+                sim.place_on_ground(pad.north_m, pad.east_m, rwy.end_a.heading_true_deg, &world, true);
+            } else {
+                sim.place_on_ground(0.0, 0.0, rwy.end_a.heading_true_deg, &world, true);
+            }
+        } else if spawn_on_parking_stand && !airport.parking_stands.is_empty() {
+            let stand = &airport.parking_stands[0];
+            sim.place_on_ground(stand.north_m, stand.east_m, stand.heading_true_deg, &world, true);
+        } else {
+            let hdg = rwy.end_a.heading_true_deg;
+            let n = rwy.end_a.threshold_north_m + hdg.to_radians().cos() * 45.0;
+            let e = rwy.end_a.threshold_east_m + hdg.to_radians().sin() * 45.0;
+            sim.place_on_ground(n, e, hdg, &world, true);
+        }
+
+        let mut streamer = TerrainStreamer::new(StreamingBudget::default());
+        streamer.preload_around(&world, sim.state.pos_ned_m);
+
+        let inputs = ControlInputs::default();
+        let checklist_phase = if spec.family.is_rotorcraft() {
+            ChecklistPhase::HelicopterHoverAndAutorot
+        } else {
+            ChecklistPhase::BeforeTakeoff
+        };
+        let mut checklist = ChecklistState::for_aircraft(&spec, checklist_phase);
+        checklist.update_from_sim(&spec, &sim.state, &sim.last_telemetry, &inputs);
+
+        let mag_var = airport.datum.approx_mag_variation_deg();
+        let papi = Some(rwy.evaluate_papi(sim.state.pos_ned_m));
+        let instruments = CockpitInstruments::update_from_sim(
+            None,
+            &spec,
+            &sim.state,
+            &sim.last_telemetry,
+            &inputs,
+            mag_var,
+            29.92,
+            papi,
+            ControllerStatus::KeyboardFallbackOnly,
+            FIXED_SIM_DT,
+        );
+
+        let mut camera = CockpitCamera::default();
+        camera.tower_pos_ned = airport.tower_ned_m;
+        camera.mode = CameraMode::ExternalChase;
+
+        let recorder = Some(FlightRecorder::start(&airport.icao, &sim));
+
+        Ok(Self {
+            mode: SessionMode::FreeFlight,
+            paused: false,
+            auto_pilot_assist: false,
+            spec,
+            gltf_asset,
+            cockpit_panel,
+            airport,
+            world,
+            streamer,
+            weather,
+            lighting,
+            sim,
+            inputs,
+            binding_profile: ControlBindingProfile::default_hotas(),
+            controller_health: ControllerHealthMonitor::default(),
+            calibration_wizard: CalibrationWizard::new(),
+            head_look: HeadLookState::default(),
+            camera,
+            instruments,
+            checklist,
+            a11y: AccessibilitySettings::default(),
+            audio: ProceduralAudioEngine::new(),
+            last_audio_mix: None,
+            mission_runner: None,
+            last_mission_outcome: None,
+            campaign_progress: CampaignProgress::new(),
+            recorder,
+            active_replay: None,
+            replay_tick_cursor: 0,
+            track_history_ned: Vec::new(),
+            kollsman_inhg: 29.92,
+            pacing: FramePacingMetrics::default(),
+            sim_accum_s: 0.0,
+        })
+    }
+
+    pub fn load_mission(&mut self, mission_id: &str) -> Result<(), String> {
+        let mission: MissionSpec = get_mission_by_id(mission_id).map_err(|e| e.to_string())?;
+        let runner = MissionRunner::start(mission.clone()).map_err(|e| e.to_string())?;
+        self.spec = runner.sim.spec.clone();
+        self.gltf_asset = GltfAsset::generate_for_aircraft(&self.spec).map_err(|e| e.to_string())?;
+        self.cockpit_panel = CockpitPanelSpec::for_aircraft(&self.spec);
+        self.airport = runner.airport.clone();
+        self.world = runner.world.clone();
+        self.sim = runner.sim.clone();
+        let rwy = self.airport.primary_runway();
+        self.weather = WeatherCondition::from_presets(
+            mission.weather,
+            mission.time_of_day,
+            rwy.end_a.heading_true_deg,
+        );
+        self.lighting = self.weather.compute_lighting();
+        self.streamer = TerrainStreamer::new(StreamingBudget::default());
+        self.streamer.preload_around(&self.world, self.sim.state.pos_ned_m);
+        self.camera.tower_pos_ned = self.airport.tower_ned_m;
+        self.mode = SessionMode::Mission;
+        self.last_mission_outcome = None;
+        self.track_history_ned.clear();
+        self.recorder = Some(FlightRecorder::start(&self.airport.icao, &self.sim));
+        self.mission_runner = Some(runner);
+        Ok(())
+    }
+
+    pub fn switch_free_flight(
+        &mut self,
+        aircraft_id: ShippedAircraftId,
+        airport_icao: &str,
+        profile: SimProfile,
+        weather_preset: WeatherPreset,
+        time_of_day: TimeOfDayPreset,
+        spawn_on_parking_stand: bool,
+    ) -> Result<(), String> {
+        let next = Self::new(
+            aircraft_id,
+            airport_icao,
+            profile,
+            weather_preset,
+            time_of_day,
+            spawn_on_parking_stand,
+        )?;
+        let saved_progress = self.campaign_progress.clone();
+        let saved_a11y = self.a11y;
+        let saved_bindings = self.binding_profile.clone();
+        *self = next;
+        self.campaign_progress = saved_progress;
+        self.a11y = saved_a11y;
+        self.binding_profile = saved_bindings;
+        Ok(())
+    }
+
+    pub fn set_weather_and_time(&mut self, weather: WeatherPreset, time: TimeOfDayPreset) {
+        let rwy_hdg = self.airport.primary_runway().end_a.heading_true_deg;
+        self.weather = WeatherCondition::from_presets(weather, time, rwy_hdg);
+        self.lighting = self.weather.compute_lighting();
+        self.sim.atmosphere = self.weather.atmosphere;
+        self.sim.wind = self.weather.wind.clone();
+        if let Some(runner) = &mut self.mission_runner {
+            runner.sim.atmosphere = self.weather.atmosphere;
+            runner.sim.wind = self.weather.wind.clone();
+        }
+    }
+
+    pub fn ingest_hotas_axes(&mut self, device_present: bool, raw_axes: &BTreeMap<ControlAxis, f64>) {
+        let axes_ok = raw_axes.values().all(|v| v.is_finite());
+        if device_present && axes_ok {
+            self.binding_profile.map_raw_axes(raw_axes, &mut self.inputs);
+        }
+        self.controller_health
+            .apply_or_safe_hold(device_present, axes_ok, &mut self.inputs);
+    }
+
+    pub fn start_replay_from_current_recorder(&mut self) {
+        if let Some(rec) = self.recorder.take() {
+            let replay = rec.finish(&self.active_sim().clone());
+            self.active_replay = Some(replay);
+            self.replay_tick_cursor = 0;
+            self.mode = SessionMode::ReplayPlayback;
+            if let Some(rep) = &self.active_replay {
+                let _ = self.sim.restore_snapshot(&rep.initial_snapshot);
+            }
+        }
+    }
+
+    pub fn active_sim(&self) -> &FlightSimulator {
+        match &self.mission_runner {
+            Some(r) => &r.sim,
+            None => &self.sim,
+        }
+    }
+
+    /// Advances simulation at fixed 120 Hz ticks (bounded to prevent spiral-of-death)
+    /// and updates scenery streaming, cockpit instruments, checklist, and audio telemetry separately.
+    pub fn tick_frame(&mut self, wall_dt_s: f64) {
+        if !self.paused {
+            let t_sim = Instant::now();
+            let accel = self.active_sim().time_accel.substeps_per_frame_tick() as f64;
+            self.sim_accum_s = (self.sim_accum_s + wall_dt_s.min(0.05) * accel).min(0.25);
+
+            while self.sim_accum_s >= FIXED_SIM_DT {
+                self.sim_accum_s -= FIXED_SIM_DT;
+                match self.mode {
+                    SessionMode::FreeFlight => {
+                        let _ = self.sim.step_fixed(&self.inputs, &self.world);
+                        if let Some(rec) = &mut self.recorder {
+                            rec.record_tick(&self.inputs, &self.sim);
+                        }
+                    }
+                    SessionMode::Mission => {
+                        if let Some(runner) = &mut self.mission_runner {
+                            if self.auto_pilot_assist {
+                                self.inputs = AutoFlightPilot::compute_mission_inputs(runner);
+                            }
+                            let _ = runner.step(&self.inputs);
+                            if let Some(rec) = &mut self.recorder {
+                                rec.record_tick(&self.inputs, &runner.sim);
+                            }
+                            if runner.is_complete() && self.last_mission_outcome.is_none() {
+                                let out = runner.evaluate_outcome();
+                                self.campaign_progress.record_attempt(
+                                    &out.mission_id,
+                                    out.passed,
+                                    out.score,
+                                    out.airborne_duration_s,
+                                );
+                                self.last_mission_outcome = Some(out);
+                            }
+                        }
+                    }
+                    SessionMode::ReplayPlayback => {
+                        if let Some(rep) = &self.active_replay {
+                            if let Some(inp) = lookup_replay_input(rep, self.replay_tick_cursor) {
+                                let _ = self.sim.step_fixed(&inp, &self.world);
+                                self.replay_tick_cursor += 1;
+                            } else {
+                                self.paused = true;
+                            }
+                        }
+                    }
+                }
+            }
+            let sim_ms = t_sim.elapsed().as_secs_f64() * 1000.0;
+            self.pacing.last_sim_step_ms = sim_ms;
+            self.pacing.worst_sim_step_ms = self.pacing.worst_sim_step_ms.max(sim_ms);
+        }
+
+        let (pos_ned, attitude, state_clone, tel_clone) = {
+            let s = self.active_sim();
+            (s.state.pos_ned_m, s.state.attitude, s.state.clone(), s.last_telemetry.clone())
+        };
+
+        if self.track_history_ned.last().map(|p| (*p - pos_ned).length() > 15.0).unwrap_or(true) {
+            self.track_history_ned.push(pos_ned);
+            if self.track_history_ned.len() > 800 {
+                self.track_history_ned.remove(0);
+            }
+        }
+
+        // Streaming update measured separately
+        let t_stream = Instant::now();
+        self.streamer.update_around(&self.world, pos_ned);
+        let stream_ms = t_stream.elapsed().as_secs_f64() * 1000.0;
+        self.pacing.last_stream_update_ms = stream_ms;
+        self.pacing.worst_stream_update_ms = self.pacing.worst_stream_update_ms.max(stream_ms);
+
+        let mag_var = self.airport.datum.approx_mag_variation_deg();
+        let papi = Some(self.airport.primary_runway().evaluate_papi(pos_ned));
+        self.instruments = CockpitInstruments::update_from_sim(
+            Some(&self.instruments),
+            &self.spec,
+            &state_clone,
+            &tel_clone,
+            &self.inputs,
+            mag_var,
+            self.kollsman_inhg,
+            papi,
+            self.controller_health.status,
+            wall_dt_s.max(FIXED_SIM_DT),
+        );
+        self.checklist
+            .update_from_sim(&self.spec, &state_clone, &tel_clone, &self.inputs);
+        let (_, mix) = self.audio.synthesize_frame(&self.spec, &tel_clone, 368);
+        self.last_audio_mix = Some(mix);
+        let _ = attitude;
+    }
+
+    pub fn build_gpu_scene(&mut self, wall_dt_s: f64) -> (GpuSceneData, wd_cockpit::CameraPose, wd_math::Vec3) {
+        let (pos_ned, attitude, state_clone) = {
+            let s = self.active_sim();
+            (s.state.pos_ned_m, s.state.attitude, s.state.clone())
+        };
+        let pose = self.camera.compute_pose(
+            &self.spec,
+            pos_ned,
+            attitude,
+            &self.head_look,
+            &self.streamer.rebase,
+            wall_dt_s.max(1.0 / 120.0),
+        );
+        let papi: Option<PapiIndication> = self.instruments.papi;
+        let scene = build_scene_buffers(
+            &self.world,
+            &self.streamer.active_tiles(),
+            &self.gltf_asset,
+            &self.cockpit_panel,
+            &state_clone,
+            &self.inputs,
+            self.camera.mode,
+            &self.streamer.rebase,
+            &self.lighting,
+            papi,
+        );
+        let focus = self.streamer.rebase.to_render_yup(pos_ned);
+        (scene, pose, focus)
+    }
+
+    pub fn render_offline_map(&self, width: u32, height: u32) -> Vec<u8> {
+        let s = self.active_sim();
+        let style = if self.a11y.high_contrast_gauges {
+            OfflineMapStyle::HighContrastNight
+        } else {
+            OfflineMapStyle::SectionalHypsometric
+        };
+        let (_, rgba) = render_offline_map_rgba(
+            &self.world,
+            s.state.pos_ned_m,
+            s.state.pos_ned_m,
+            s.last_telemetry.heading_true_deg,
+            &self.track_history_ned,
+            7500.0,
+            width,
+            height,
+            style,
+        );
+        rgba
+    }
+}
+
+fn lookup_replay_input(replay: &FlightReplay, tick: usize) -> Option<ControlInputs> {
+    let mut acc = 0usize;
+    for delta in &replay.frames {
+        let end = acc + delta.repeat_ticks as usize;
+        if tick < end {
+            return Some(delta.inputs);
+        }
+        acc = end;
+    }
+    None
+}

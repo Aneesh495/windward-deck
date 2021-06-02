@@ -1,0 +1,33 @@
+[package]
+name = "wd-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Interactive desktop 3D flight simulator application (winit + wgpu + egui + gilrs) and shared SimulatorSession"
+
+[[bin]]
+name = "windward-desktop"
+path = "src/main.rs"
+
+[dependencies]
+wd-math = { path = "../wd-math" }
+wd-aircraft = { path = "../wd-aircraft" }
+wd-sim = { path = "../wd-sim" }
+wd-scenery = { path = "../wd-scenery" }
+wd-controls = { path = "../wd-controls" }
+wd-cockpit = { path = "../wd-cockpit" }
+wd-missions = { path = "../wd-missions" }
+wd-audio = { path = "../wd-audio" }
+wd-render-gpu = { path = "../wd-render-gpu" }
+wd-render-soft = { path = "../wd-render-soft" }
+wgpu = { workspace = true }
+winit = { workspace = true }
+egui = { workspace = true }
+egui-wgpu = { workspace = true }
+egui-winit = { workspace = true }
+gilrs = { workspace = true }
+pollster = "0.4"
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+clap = { workspace = true }
