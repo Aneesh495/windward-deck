@@ -1,0 +1,15 @@
+[package]
+name = "wd-nav"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Regional NAVAIDs (VOR/DME/ILS/NDB), dual NAV/COM radio stack, CDI/GS needles, flight planning, and instrument procedures"
+
+[dependencies]
+wd-math = { path = "../wd-math" }
+wd-aircraft = { path = "../wd-aircraft" }
+wd-scenery = { path = "../wd-scenery" }
+wd-sim = { path = "../wd-sim" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }

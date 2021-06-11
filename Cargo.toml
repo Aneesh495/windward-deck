@@ -13,6 +13,7 @@ members = [
     "crates/wd-render-soft",
     "crates/wd-render-gpu",
     "crates/wd-app",
+    "crates/wd-nav",
 ]
 
 [workspace.package]

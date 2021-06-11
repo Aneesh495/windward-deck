@@ -3053,6 +3053,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "wd-nav"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "wd-aircraft",
+ "wd-math",
+ "wd-scenery",
+ "wd-sim",
+]
+
+[[package]]
 name = "wd-render-gpu"
 version = "0.1.0"
 dependencies = [

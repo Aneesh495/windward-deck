@@ -123,14 +123,21 @@ pub struct LocalTangentFrame {
 }
 
 impl LocalTangentFrame {
+    /// Anchors the local NED tangent plane at `(origin.lat_deg, origin.lon_deg, 0.0 m MSL)`
+    /// so that `-ned.z` always equals true WGS84 altitude MSL in meters.
     pub fn new(origin: GeoPoint) -> Self {
         let lat = origin.lat_deg * DEG_TO_RAD;
         let lon = origin.lon_deg * DEG_TO_RAD;
         let (sin_lat, cos_lat) = lat.sin_cos();
         let (sin_lon, cos_lon) = lon.sin_cos();
+        let msl_origin = GeoPoint {
+            lat_deg: origin.lat_deg,
+            lon_deg: origin.lon_deg,
+            alt_m: 0.0,
+        };
         Self {
-            origin,
-            origin_ecef: origin.to_ecef(),
+            origin: msl_origin,
+            origin_ecef: msl_origin.to_ecef(),
             sin_lat,
             cos_lat,
             sin_lon,
