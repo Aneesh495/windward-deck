@@ -1,0 +1,16 @@
+digraph NavAvionics {
+  rankdir=LR;
+  node [shape=box, style="rounded,filled", fillcolor="#f2f9f5", color="#226644", fontname="Helvetica"];
+  edge [color="#226644", fontname="Helvetica"];
+
+  geo [label="Aircraft WGS84 GeoPoint\n(LocalTangentFrame::ned_to_geo)"];
+  db [label="Regional NAVAIDs & Procedures\n(VOR, VORTAC, ILS, Visual)"];
+  rad [label="NavComRadioStack\n(NAV1/NAV2, COM1, Mode-C)"];
+  cdi [label="CdiState\n(Lateral, Glideslope, TO/FROM, DME)"];
+  fp [label="FlightPlan\n(Wind Triangle, XTK, ETE, Fuel, TOD)"];
+
+  geo -> rad;
+  db -> rad -> cdi;
+  geo -> fp;
+  db -> fp;
+}
