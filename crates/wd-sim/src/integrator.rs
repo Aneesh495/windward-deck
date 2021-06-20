@@ -1,5 +1,6 @@
 //! Fixed-timestep 120 Hz RK4 rigid-body integrator, time acceleration, and state snapshots.
 
+use crate::failures::FailureState;
 use crate::fixed_wing::evaluate_fixed_wing;
 use crate::ground::evaluate_ground_contact;
 use crate::rotorcraft::evaluate_rotorcraft;
@@ -95,6 +96,7 @@ pub struct FlightSimulator {
     pub wind: WindField,
     pub turbulence: DrydenTurbulence,
     pub time_accel: TimeAccel,
+    pub failures: FailureState,
     pub last_telemetry: SimTelemetry,
     inv_inertia: DMat3,
     inertia: DMat3,
@@ -151,6 +153,7 @@ impl FlightSimulator {
             wind,
             turbulence: DrydenTurbulence::new(seed),
             time_accel: TimeAccel::X1,
+            failures: FailureState::default(),
             last_telemetry: SimTelemetry {
                 sim_time_s: 0.0,
                 tick_count: 0,
@@ -302,7 +305,8 @@ impl FlightSimulator {
         raw_inputs: &ControlInputs,
         terrain: &dyn TerrainSurfaceQuery,
     ) -> Result<&SimTelemetry, SimError> {
-        let inputs = (*raw_inputs).sanitized()?;
+        let mut inputs = (*raw_inputs).sanitized()?;
+        self.failures.apply_to_inputs(&mut inputs);
         let dt = FIXED_SIM_DT;
 
         // Advance actuators (flaps, gear, spoilers, engine spool)
@@ -390,8 +394,8 @@ impl FlightSimulator {
                     .rem_euclid(std::f64::consts::TAU);
         }
 
-        // Fuel consumption split across active tanks
-        let burn_kg = k1.fuel_flow_kgps * dt;
+        // Fuel consumption split across active tanks plus any active leak
+        let burn_kg = (k1.fuel_flow_kgps + self.failures.fuel_leak_kgps.max(0.0)) * dt;
         if burn_kg > 0.0 {
             self.consume_fuel(burn_kg);
         }
@@ -428,6 +432,12 @@ impl FlightSimulator {
         let euler = self.state.attitude.to_euler();
         let gs_mps = self.state.vel_ned_mps.x.hypot(self.state.vel_ned_mps.y);
 
+        let indicated_ias_kt = if self.failures.pitot_blocked {
+            self.failures.frozen_ias_kt.unwrap_or(0.0)
+        } else {
+            k1.eas_mps * MPS_TO_KT
+        };
+
         self.last_telemetry = SimTelemetry {
             sim_time_s: self.state.sim_time_s,
             tick_count: self.state.tick_count,
@@ -435,7 +445,7 @@ impl FlightSimulator {
             altitude_agl_ft: agl_final * M_TO_FT,
             ground_speed_kt: gs_mps * MPS_TO_KT,
             tas_kt: k1.tas_mps * MPS_TO_KT,
-            ias_kt: k1.eas_mps * MPS_TO_KT,
+            ias_kt: indicated_ias_kt,
             mach: k1.mach,
             vsi_fpm: (-self.state.vel_ned_mps.z) * M_TO_FT * 60.0,
             alpha_deg: k1.alpha_deg,
@@ -533,6 +543,12 @@ impl FlightSimulator {
         let terrain_sample = terrain.sample_ned(state.pos_ned_m.x, state.pos_ned_m.y);
         let agl_m = (alt_msl_m - terrain_sample.elevation_m).max(0.0);
 
+        let eff_profile = if self.failures.sas_failed && self.profile == SimProfile::Assisted {
+            SimProfile::Advanced
+        } else {
+            self.profile
+        };
+
         let (
             force_body_aero_prop,
             moment_body_aero_prop,
@@ -553,7 +569,7 @@ impl FlightSimulator {
                 &self.spec,
                 state,
                 inputs,
-                self.profile,
+                eff_profile,
                 &atm,
                 wind_ned,
                 turb_omega_body,
@@ -580,7 +596,7 @@ impl FlightSimulator {
                 &self.spec,
                 state,
                 inputs,
-                self.profile,
+                eff_profile,
                 &atm,
                 wind_ned,
                 turb_omega_body,
@@ -679,7 +695,7 @@ impl FlightSimulator {
         if inputs.lights_master {
             load_amps += self.spec.electrical.lights_load_amps;
         }
-        let gen_amps = if self.state.engine_spool > 0.10 {
+        let gen_amps = if !self.failures.alternator_failed && self.state.engine_spool > 0.10 {
             self.spec.electrical.alternator_max_amps.min(load_amps + 12.0)
         } else {
             0.0
