@@ -2,7 +2,9 @@
 //! offline vector/elevation maps, weather presets, and time-of-day solar lighting.
 
 pub mod airports;
+pub mod metar;
 pub mod offline_map;
+pub mod props;
 pub mod streaming;
 pub mod terrain;
 pub mod weather;
@@ -11,7 +13,9 @@ pub use airports::{
     all_airports, get_airport_by_icao, AirportSpec, HelipadSpec, PapiIndication, ParkingStandSpec,
     RegionId, RunwayEnd, RunwaySpec, SurfaceKind,
 };
+pub use metar::MetarReport;
 pub use offline_map::{render_offline_map_rgba, OfflineMapData, OfflineMapStyle};
+pub use props::{windsock_tip_offset_yup, PropKind, SceneryProp, WindsockPose};
 pub use streaming::{
     StreamingBudget, StreamingTelemetry, TerrainStreamer, TerrainTile, TileKey, TileMeshVertex,
 };

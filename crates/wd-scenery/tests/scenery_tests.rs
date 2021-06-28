@@ -78,3 +78,35 @@ fn papi_glideslope_and_offline_map_rendering() {
     assert_eq!(rgba.len(), 128 * 128 * 4);
     assert!(meta.max_elev_m >= meta.min_elev_m);
 }
+
+#[test]
+fn metar_roundtrip_and_airport_props_windsock_clear_of_runway() {
+    let ap = get_airport_by_icao("KPAE").unwrap();
+    let wx = WeatherCondition::from_presets(
+        WeatherPreset::CrosswindGusts,
+        TimeOfDayPreset::Morning,
+        ap.primary_runway().end_a.heading_true_deg,
+    );
+    let metar = MetarReport::from_weather(&ap, &wx);
+    assert_eq!(metar.station_icao, "KPAE");
+    let parsed = MetarReport::parse(&metar.raw_text).expect("generated METAR parses cleanly");
+    assert_eq!(parsed.wind_dir_deg, metar.wind_dir_deg);
+    assert_eq!(parsed.wind_speed_kt, metar.wind_speed_kt);
+
+    let world = SceneryWorld::for_airport(ap.clone());
+    let props = world.generate_props();
+    assert!(props.iter().any(|p| p.kind == PropKind::WindsockPole));
+    assert!(props.iter().any(|p| p.kind == PropKind::Hangar));
+    assert!(props.iter().any(|p| p.kind == PropKind::AirportBeacon));
+
+    let rwy = ap.primary_runway();
+    for p in &props {
+        assert!(!rwy.contains_point(p.north_m as f64, p.east_m as f64, 15.0));
+    }
+
+    let calm_pose = world.compute_windsock_pose(270.0, 0.2);
+    let stiff_pose = world.compute_windsock_pose(270.0, 12.0);
+    assert!(stiff_pose.inflation_angle_rad > calm_pose.inflation_angle_rad);
+    let tip = windsock_tip_offset_yup(&stiff_pose, 3.0);
+    assert!(tip.x > 1.5, "270-deg wind should blow sock tip East (+x): {:?}", tip);
+}
