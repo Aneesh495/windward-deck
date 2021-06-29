@@ -94,3 +94,24 @@ fn required_demonstrations_fixed_wing_stand_and_helicopter_hover_pass() {
     let co88 = wd_scenery::SceneryWorld::for_airport(wd_scenery::get_airport_by_icao("CO88").unwrap());
     assert!(rw_rep.verify_and_replay(&co88).unwrap().deterministic_match);
 }
+
+#[test]
+fn flight_debrief_tracker_grades_stabilized_mission() {
+    let m = get_mission_by_id("L01_trainer_first_takeoff").unwrap();
+    let mut runner = MissionRunner::start(m.clone()).unwrap();
+    let mut tracker = FlightDebriefTracker::new();
+    for _ in 0..9600 {
+        let inputs = AutoFlightPilot::compute_mission_inputs(&runner);
+        runner.step(&inputs).unwrap();
+        tracker.observe(&runner.sim.last_telemetry, wd_sim::FIXED_SIM_DT);
+        if runner.is_complete() {
+            break;
+        }
+    }
+    let outcome = runner.evaluate_outcome();
+    assert!(outcome.passed);
+    let debrief = tracker.finalize(&runner.sim.spec, &outcome);
+    assert_eq!(debrief.mission_id, "L01_trainer_first_takeoff");
+    assert!(matches!(debrief.overall_grade.as_str(), "A+" | "A" | "B"));
+    assert!(debrief.fuel_burned_kg > 0.0);
+}
