@@ -18,7 +18,7 @@ use wd_missions::{
     get_mission_by_id, AutoFlightPilot, CampaignProgress, MissionOutcome, MissionRunner,
     MissionSpec,
 };
-use wd_render_gpu::{build_scene_buffers, GpuSceneData};
+use wd_render_gpu::{build_scene_buffers_with_wind, GpuSceneData};
 use wd_scenery::{
     get_airport_by_icao, render_offline_map_rgba, AirportSpec, OfflineMapStyle, PapiIndication,
     SceneryWorld, SkyLightingState, StreamingBudget, TerrainStreamer, TimeOfDayPreset,
@@ -401,7 +401,7 @@ impl SimulatorSession {
             wall_dt_s.max(1.0 / 120.0),
         );
         let papi: Option<PapiIndication> = self.instruments.papi;
-        let scene = build_scene_buffers(
+        let scene = build_scene_buffers_with_wind(
             &self.world,
             &self.streamer.active_tiles(),
             &self.gltf_asset,
@@ -412,6 +412,8 @@ impl SimulatorSession {
             &self.streamer.rebase,
             &self.lighting,
             papi,
+            self.weather.wind.surface_from_deg,
+            self.weather.wind.surface_speed_mps,
         );
         let focus = self.streamer.rebase.to_render_yup(pos_ned);
         (scene, pose, focus)

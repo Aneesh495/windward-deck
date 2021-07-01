@@ -9,7 +9,7 @@ use thiserror::Error;
 use wd_aircraft::{GltfAsset, SubPartRole};
 use wd_cockpit::{AccessibilitySettings, CameraMode, CameraPose, CockpitInstruments};
 use wd_math::{Mat4, RebaseFrame, Vec3, Vec4};
-use wd_scenery::{PapiIndication, SceneryWorld, SkyLightingState, TerrainTile};
+use wd_scenery::{windsock_tip_offset_yup, PapiIndication, PropKind, SceneryWorld, SkyLightingState, TerrainTile};
 use wd_sim::RigidBodyState;
 
 #[derive(Debug, Error)]
@@ -178,6 +178,50 @@ impl SoftwareRenderer {
                 pose.eye_rebased_yup,
             );
         }
+
+        // Rasterize nearby airport props (hangars, fuel tanks, beacon, windsock)
+        for prop in world.generate_props() {
+            let px = prop.east_m - rebase_e;
+            let pz = -(prop.north_m - rebase_n);
+            let dist_sq = (px - pose.eye_rebased_yup.x).powi(2) + (pz - pose.eye_rebased_yup.z).powi(2);
+            if dist_sq > 4500.0 * 4500.0 {
+                continue;
+            }
+            let (hx, hy, hz) = match prop.kind {
+                PropKind::Hangar => (10.0, 8.0, 8.0),
+                PropKind::FuelTank => (2.0, 4.0, 3.8),
+                PropKind::AirportBeacon => (0.8, 17.0, 0.8),
+                PropKind::WindsockPole => (0.2, 6.0, 0.2),
+                PropKind::ConiferTree => (2.4 * prop.scale, 8.0 * prop.scale, 2.4 * prop.scale),
+                PropKind::RedRockBoulder => (2.2 * prop.scale, 2.5 * prop.scale, 1.8 * prop.scale),
+            };
+            self.raster_building_box(
+                Vec3::new(px, prop.elevation_m, pz),
+                hx,
+                hy,
+                hz,
+                prop.color,
+                &view,
+                &proj,
+                lighting,
+                pose.eye_rebased_yup,
+            );
+        }
+        let ws_pose = world.compute_windsock_pose(240.0, 5.0);
+        let ws_tip = windsock_tip_offset_yup(&ws_pose, 2.6);
+        let ws_x = ws_pose.east_m - rebase_e + ws_tip.x * 0.5;
+        let ws_z = -(ws_pose.north_m - rebase_n) + ws_tip.z * 0.5;
+        self.raster_building_box(
+            Vec3::new(ws_x, ws_pose.elevation_m + 5.8, ws_z),
+            ws_tip.x.abs().max(0.5) * 0.5,
+            0.7,
+            ws_tip.z.abs().max(0.5) * 0.5,
+            [0.98, 0.40, 0.10],
+            &view,
+            &proj,
+            lighting,
+            pose.eye_rebased_yup,
+        );
 
         // Rasterize aircraft mesh (and ground shadow!) when in external camera modes
         if camera_mode != CameraMode::Cockpit {
