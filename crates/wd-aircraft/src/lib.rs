@@ -4,6 +4,7 @@ pub mod cockpit_mesh;
 pub mod fleet;
 pub mod gltf;
 pub mod schema;
+pub mod weight_balance;
 
 pub use cockpit_mesh::{CockpitPanelSpec, GaugeMount, MeshSegment};
 pub use fleet::{all_aircraft, get_aircraft_by_id, ShippedAircraftId};
@@ -12,4 +13,8 @@ pub use schema::{
     AeroTables, AircraftError, AircraftFamily, AircraftSpec, CockpitLimits, ConfigVersion,
     ElectricalSpec, EngineKind, FuelSpec, GearPointSpec, LandingGearSpec, MassInertiaSpec,
     PropulsionSpec, ProvenanceRecord, RotorSpec,
+};
+pub use weight_balance::{
+    compute_performance_card, CgLimits, LoadingStation, PerformanceCard, WeightBalanceEvaluation,
+    WeightBalanceManifest,
 };
