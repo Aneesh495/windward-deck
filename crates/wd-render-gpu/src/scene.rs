@@ -4,7 +4,7 @@ use bytemuck::{Pod, Zeroable};
 use wd_aircraft::{CockpitPanelSpec, GltfAsset, SubPartRole};
 use wd_cockpit::CameraMode;
 use wd_math::{Mat4, RebaseFrame, Vec3};
-use wd_scenery::{PapiIndication, SceneryWorld, SkyLightingState, TerrainTile};
+use wd_scenery::{windsock_tip_offset_yup, PapiIndication, PropKind, SceneryWorld, SkyLightingState, TerrainTile};
 use wd_sim::{ControlInputs, RigidBodyState};
 
 #[repr(C)]
@@ -67,6 +67,37 @@ pub fn build_scene_buffers(
     rebase: &RebaseFrame,
     lighting: &SkyLightingState,
     papi: Option<PapiIndication>,
+) -> GpuSceneData {
+    build_scene_buffers_with_wind(
+        world,
+        tiles,
+        aircraft_asset,
+        cockpit_panel,
+        state,
+        inputs,
+        camera_mode,
+        rebase,
+        lighting,
+        papi,
+        240.0,
+        5.0,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn build_scene_buffers_with_wind(
+    world: &SceneryWorld,
+    tiles: &[&TerrainTile],
+    aircraft_asset: &GltfAsset,
+    cockpit_panel: &CockpitPanelSpec,
+    state: &RigidBodyState,
+    inputs: &ControlInputs,
+    camera_mode: CameraMode,
+    rebase: &RebaseFrame,
+    lighting: &SkyLightingState,
+    papi: Option<PapiIndication>,
+    wind_from_deg: f64,
+    wind_speed_mps: f64,
 ) -> GpuSceneData {
     let mut world_vertices = Vec::with_capacity(48_000);
     let mut world_indices = Vec::with_capacity(120_000);
@@ -252,6 +283,120 @@ pub fn build_scene_buffers(
         push_box_to(&mut caster_vertices, &mut caster_indices, center, ext, col, [0.0, 1.0, 0.0, 0.0]);
     }
 
+    // 3b. Procedural airport scenery props (hangars, fuel tanks, beacon tower, vegetation, animated windsock)
+    for prop in world.generate_props() {
+        let px = prop.east_m - rebase_e;
+        let pz = -(prop.north_m - rebase_n);
+        let py = prop.elevation_m;
+        let c = [prop.color[0], prop.color[1], prop.color[2], 1.0];
+        match prop.kind {
+            PropKind::Hangar => {
+                push_box_to(
+                    &mut world_vertices,
+                    &mut world_indices,
+                    Vec3::new(px, py + 4.5, pz),
+                    Vec3::new(11.0, 4.5, 9.0),
+                    c,
+                    [0.18, 0.55, 0.0, 1.0],
+                );
+                push_box_to(
+                    &mut caster_vertices,
+                    &mut caster_indices,
+                    Vec3::new(px, py + 4.5, pz),
+                    Vec3::new(11.0, 4.5, 9.0),
+                    c,
+                    [0.0, 1.0, 0.0, 0.0],
+                );
+            }
+            PropKind::FuelTank => {
+                push_box_to(
+                    &mut world_vertices,
+                    &mut world_indices,
+                    Vec3::new(px, py + 2.2, pz),
+                    Vec3::new(2.2, 2.2, 4.2),
+                    c,
+                    [0.4, 0.35, 0.0, 1.0],
+                );
+            }
+            PropKind::AirportBeacon => {
+                push_box_to(
+                    &mut world_vertices,
+                    &mut world_indices,
+                    Vec3::new(px, py + 9.0, pz),
+                    Vec3::new(0.6, 9.0, 0.6),
+                    [0.72, 0.75, 0.78, 1.0],
+                    [0.3, 0.5, 0.0, 1.0],
+                );
+                let pulse = if (state.sim_time_s * 1.4).sin() >= 0.0 { 1.0 } else { 0.25 };
+                let emissive = if lighting.runway_lights_on { 0.95 } else { 0.35 };
+                push_box_to(
+                    &mut world_vertices,
+                    &mut world_indices,
+                    Vec3::new(px, py + 18.6, pz),
+                    Vec3::new(0.8, 0.8, 0.8),
+                    [c[0], c[1], c[2], 1.0],
+                    [0.0, 0.2, emissive * pulse, 0.0],
+                );
+            }
+            PropKind::WindsockPole => {
+                push_box_to(
+                    &mut world_vertices,
+                    &mut world_indices,
+                    Vec3::new(px, py + 3.2, pz),
+                    Vec3::new(0.14, 3.2, 0.14),
+                    [0.86, 0.86, 0.88, 1.0],
+                    [0.2, 0.4, 0.0, 1.0],
+                );
+            }
+            PropKind::ConiferTree => {
+                let s = prop.scale;
+                push_box_to(
+                    &mut world_vertices,
+                    &mut world_indices,
+                    Vec3::new(px, py + 2.0 * s, pz),
+                    Vec3::new(0.5 * s, 2.0 * s, 0.5 * s),
+                    [0.32, 0.21, 0.12, 1.0],
+                    [0.0, 0.9, 0.0, 1.0],
+                );
+                push_box_to(
+                    &mut world_vertices,
+                    &mut world_indices,
+                    Vec3::new(px, py + 7.0 * s, pz),
+                    Vec3::new(2.8 * s, 4.0 * s, 2.8 * s),
+                    c,
+                    [0.0, 0.85, 0.0, 1.0],
+                );
+            }
+            PropKind::RedRockBoulder => {
+                let s = prop.scale;
+                push_box_to(
+                    &mut world_vertices,
+                    &mut world_indices,
+                    Vec3::new(px, py + 1.4 * s, pz),
+                    Vec3::new(2.6 * s, 1.4 * s, 2.1 * s),
+                    c,
+                    [0.0, 0.92, 0.0, 1.0],
+                );
+            }
+        }
+    }
+    let ws_pose = world.compute_windsock_pose(wind_from_deg, wind_speed_mps);
+    let ws_base = Vec3::new(
+        ws_pose.east_m - rebase_e,
+        ws_pose.elevation_m + 6.2,
+        -(ws_pose.north_m - rebase_n),
+    );
+    let ws_tip = windsock_tip_offset_yup(&ws_pose, 2.8);
+    let ws_mid = ws_base + ws_tip * 0.5;
+    push_box_to(
+        &mut world_vertices,
+        &mut world_indices,
+        ws_mid,
+        Vec3::new((ws_tip.x.abs() * 0.45).max(0.35), 0.35, (ws_tip.z.abs() * 0.45).max(0.35)),
+        [0.98, 0.40, 0.10, 1.0],
+        [0.0, 0.7, 0.12, 0.0],
+    );
+
     // 4. Soft volumetric-style cloud puffs around sky deck
     if lighting.cloud_coverage > 0.12 {
         let ac_yup = rebase.to_render_yup(state.pos_ned_m);
@@ -368,19 +513,19 @@ pub fn build_scene_buffers(
         }
     }
 
-    // 6. 3D Cockpit glareshield & canopy frame in Cockpit camera mode
+    // 6. 3D Animated Cockpit Interior in Cockpit camera mode
     if camera_mode == CameraMode::Cockpit {
-        for seg in &cockpit_panel.structural_posts {
-            let center_world = ac_model.transform_point(seg.center);
-            push_box_to(
-                &mut world_vertices,
-                &mut world_indices,
-                center_world,
-                seg.half_extents,
-                seg.color,
-                [0.15, 0.65, 0.0, 0.0],
-            );
-        }
+        let is_rotor = aircraft_asset.aircraft_id == "wd22_sparrowhawk"
+            || aircraft_asset.aircraft_id == "wd412_alpine";
+        crate::cockpit_3d::append_cockpit_3d(
+            &mut world_vertices,
+            &mut world_indices,
+            cockpit_panel,
+            ac_model,
+            inputs,
+            state,
+            is_rotor,
+        );
     }
 
     GpuSceneData {

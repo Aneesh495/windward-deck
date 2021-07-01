@@ -88,4 +88,39 @@ fn hardware_gpu_offscreen_renders_shadowed_3d_scene_and_png() {
     frame.write_png(&png_path).unwrap();
     assert!(std::fs::metadata(&png_path).unwrap().len() > 2000);
     let _ = std::fs::remove_file(&png_path);
+
+    // Also render Cockpit mode with animated 3D yoke, levers, and illuminated gauge bezels
+    cam.mode = CameraMode::Cockpit;
+    let cockpit_pose = cam.compute_pose(
+        &spec,
+        sim.state.pos_ned_m,
+        sim.state.attitude,
+        &HeadLookState::default(),
+        &streamer.rebase,
+        1.0 / 60.0,
+    );
+    let deflected_inputs = ControlInputs {
+        aileron: 0.45,
+        elevator: -0.25,
+        collective: 0.65,
+        throttle: 0.72,
+        ..Default::default()
+    };
+    let cockpit_scene = build_scene_buffers(
+        &world,
+        &streamer.active_tiles(),
+        &asset,
+        &panel,
+        &sim.state,
+        &deflected_inputs,
+        CameraMode::Cockpit,
+        &streamer.rebase,
+        &lighting,
+        Some(PapiIndication::OnGlideTwoWhiteTwoRed),
+    );
+    assert!(cockpit_scene.world_vertices.len() > 1000);
+    let cockpit_frame = gpu
+        .render_offscreen_frame(&cockpit_scene, cockpit_pose, focus_yup, &lighting)
+        .expect("Cockpit GPU frame must succeed");
+    assert_eq!(cockpit_frame.rgba.len(), 640 * 360 * 4);
 }
