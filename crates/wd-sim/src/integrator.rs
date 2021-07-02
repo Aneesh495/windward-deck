@@ -3,8 +3,10 @@
 use crate::failures::FailureState;
 use crate::fixed_wing::evaluate_fixed_wing;
 use crate::ground::evaluate_ground_contact;
+use crate::hazards::WeatherHazardField;
 use crate::rotorcraft::evaluate_rotorcraft;
 use crate::state::*;
+use crate::systems::{AircraftSystemsState, SystemsEffects};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use wd_aircraft::AircraftSpec;
@@ -97,6 +99,9 @@ pub struct FlightSimulator {
     pub turbulence: DrydenTurbulence,
     pub time_accel: TimeAccel,
     pub failures: FailureState,
+    pub systems: AircraftSystemsState,
+    pub hazards: WeatherHazardField,
+    pub last_systems_effects: Option<SystemsEffects>,
     pub last_telemetry: SimTelemetry,
     inv_inertia: DMat3,
     inertia: DMat3,
@@ -154,6 +159,9 @@ impl FlightSimulator {
             turbulence: DrydenTurbulence::new(seed),
             time_accel: TimeAccel::X1,
             failures: FailureState::default(),
+            systems: AircraftSystemsState::default(),
+            hazards: WeatherHazardField::default(),
+            last_systems_effects: None,
             last_telemetry: SimTelemetry {
                 sim_time_s: 0.0,
                 tick_count: 0,
@@ -324,17 +332,34 @@ impl FlightSimulator {
         let spoiler_rate = 0.8 * dt;
         self.state.spoilers_actual += (inputs.spoilers - self.state.spoilers_actual).clamp(-spoiler_rate, spoiler_rate);
 
-        let has_fuel = self.state.total_fuel_kg() > 0.05
-            || self.spec.propulsion.kind == wd_aircraft::EngineKind::UnpoweredGlider;
-        let throttle_target = if inputs.engine_running_cmd && inputs.mixture > 0.1 && has_fuel {
-            inputs.throttle.max(0.12)
+        let has_fuel = self.systems.has_usable_fuel(
+            self.state.fuel_left_kg,
+            self.state.fuel_right_kg,
+            self.state.fuel_aux_kg,
+        ) || self.spec.propulsion.kind == wd_aircraft::EngineKind::UnpoweredGlider;
+        let atm_now = self.atmosphere.sample(-self.state.pos_ned_m.z);
+        let prev_tas_mps = self.last_telemetry.tas_kt / MPS_TO_KT;
+        let sys_fx = self.systems.step(
+            &self.spec,
+            &atm_now,
+            &inputs,
+            self.state.fuel_left_kg,
+            self.state.fuel_right_kg,
+            prev_tas_mps,
+            self.last_telemetry.ias_kt,
+            self.hazards.visible_moisture,
+            self.state.on_ground,
+            dt,
+        );
+        let eff_throttle_target = if inputs.engine_running_cmd && inputs.mixture > 0.1 && has_fuel {
+            inputs.throttle.max(0.12) * sys_fx.engine_power_factor
         } else {
             0.0
         };
         let alpha_spool = (dt / self.spec.propulsion.spool_tau_s.max(0.05)).clamp(0.0, 1.0);
-        self.state.engine_spool += (throttle_target - self.state.engine_spool) * alpha_spool;
+        self.state.engine_spool += (eff_throttle_target - self.state.engine_spool) * alpha_spool;
 
-        // Sample turbulence once per fixed tick for consistent RK4 stage evaluation
+        // Sample turbulence & weather hazards (microburst/wake) once per fixed tick
         let center_sample = terrain.sample_ned(self.state.pos_ned_m.x, self.state.pos_ned_m.y);
         let agl_m = (-self.state.pos_ned_m.z - center_sample.elevation_m).max(0.0);
         let (turb_v_ned, turb_omega) = self.turbulence.step(
@@ -343,20 +368,28 @@ impl FlightSimulator {
             agl_m,
             self.wind.turbulence_intensity,
         );
-        let wind_ned = self.wind.sample_ned(self.state.pos_ned_m, agl_m, self.state.sim_time_s) + turb_v_ned;
+        let (haz_v_ned, haz_omega) =
+            self.hazards
+                .sample_wind_delta(self.state.pos_ned_m, agl_m, self.spec.aero.wing_span_m);
+        let wind_ned =
+            self.wind
+                .sample_ned(self.state.pos_ned_m, agl_m, self.state.sim_time_s)
+                + turb_v_ned
+                + haz_v_ned;
+        let total_turb_omega = turb_omega + haz_omega;
 
         // RK4 integration over (pos, vel, attitude, omega)
         let s0 = self.state.clone();
-        let k1 = self.eval_derivative(&s0, &inputs, terrain, wind_ned, turb_omega);
+        let k1 = self.eval_derivative_with_sys(&s0, &inputs, terrain, wind_ned, total_turb_omega, &sys_fx);
 
         let s1 = advance_state_euler(&s0, &k1, 0.5 * dt);
-        let k2 = self.eval_derivative(&s1, &inputs, terrain, wind_ned, turb_omega);
+        let k2 = self.eval_derivative_with_sys(&s1, &inputs, terrain, wind_ned, total_turb_omega, &sys_fx);
 
         let s2 = advance_state_euler(&s0, &k2, 0.5 * dt);
-        let k3 = self.eval_derivative(&s2, &inputs, terrain, wind_ned, turb_omega);
+        let k3 = self.eval_derivative_with_sys(&s2, &inputs, terrain, wind_ned, total_turb_omega, &sys_fx);
 
         let s3 = advance_state_euler(&s0, &k3, dt);
-        let k4 = self.eval_derivative(&s3, &inputs, terrain, wind_ned, turb_omega);
+        let k4 = self.eval_derivative_with_sys(&s3, &inputs, terrain, wind_ned, total_turb_omega, &sys_fx);
 
         self.state.pos_ned_m += (k1.d_pos + 2.0 * k2.d_pos + 2.0 * k3.d_pos + k4.d_pos) * (dt / 6.0);
         self.state.vel_ned_mps += (k1.d_vel + 2.0 * k2.d_vel + 2.0 * k3.d_vel + k4.d_vel) * (dt / 6.0);
@@ -434,9 +467,12 @@ impl FlightSimulator {
 
         let indicated_ias_kt = if self.failures.pitot_blocked {
             self.failures.frozen_ias_kt.unwrap_or(0.0)
+        } else if let Some(frozen) = sys_fx.pitot_frozen_ias_kt {
+            frozen
         } else {
             k1.eas_mps * MPS_TO_KT
         };
+        self.last_systems_effects = Some(sys_fx);
 
         self.last_telemetry = SimTelemetry {
             sim_time_s: self.state.sim_time_s,
@@ -534,10 +570,35 @@ impl FlightSimulator {
         wind_ned: DVec3,
         turb_omega_body: DVec3,
     ) -> Derivative {
+        let neut = SystemsEffects {
+            lift_factor: 1.0,
+            ice_cd_delta: 0.0,
+            ice_mass_kg: 0.0,
+            engine_power_factor: 1.0,
+            brake_eff_left: 1.0,
+            brake_eff_right: 1.0,
+            lateral_fuel_roll_nm: 0.0,
+            pitot_frozen_ias_kt: None,
+            ice_annunciator: false,
+            fuel_imbalance_alert: false,
+        };
+        self.eval_derivative_with_sys(state, inputs, terrain, wind_ned, turb_omega_body, &neut)
+    }
+
+    fn eval_derivative_with_sys(
+        &self,
+        state: &RigidBodyState,
+        inputs: &ControlInputs,
+        terrain: &dyn TerrainSurfaceQuery,
+        wind_ned: DVec3,
+        turb_omega_body: DVec3,
+        sys: &SystemsEffects,
+    ) -> Derivative {
         let total_mass = self
             .spec
             .mass
-            .total_mass_kg(state.total_fuel_kg(), state.payload_kg);
+            .total_mass_kg(state.total_fuel_kg(), state.payload_kg)
+            + sys.ice_mass_kg;
         let alt_msl_m = -state.pos_ned_m.z;
         let atm = self.atmosphere.sample(alt_msl_m);
         let terrain_sample = terrain.sample_ned(state.pos_ned_m.x, state.pos_ned_m.y);
@@ -626,20 +687,30 @@ impl FlightSimulator {
             state,
             terrain,
             steering_cmd,
-            inputs.brake_left,
-            inputs.brake_right,
+            inputs.brake_left * sys.brake_eff_left,
+            inputs.brake_right * sys.brake_eff_right,
             inputs.parking_brake,
             total_mass,
         );
 
-        let force_aero_ned = state.attitude.rotate_body_to_world(force_body_aero_prop);
+        let ice_drag_extra_n = if !self.spec.family.is_rotorcraft() && sys.ice_cd_delta > 0.0 {
+            0.5 * atm.density_kgm3 * tas_mps * tas_mps * self.spec.aero.wing_area_m2 * sys.ice_cd_delta
+        } else {
+            0.0
+        };
+        let mut adj_force_body = force_body_aero_prop;
+        adj_force_body.x -= ice_drag_extra_n;
+        adj_force_body.z *= sys.lift_factor;
+
+        let force_aero_ned = state.attitude.rotate_body_to_world(adj_force_body);
         let gravity_ned = DVec3::new(0.0, 0.0, total_mass * GRAVITY_MPS2);
         let total_force_ned = force_aero_ned + gravity_ned + ground.force_ned_n;
 
         // Body aerodynamic load factor n_z = -F_aero_z / weight (gear shocks are checked via max_touchdown_sink_mps)
-        let load_factor_g = -force_body_aero_prop.z / (total_mass * GRAVITY_MPS2);
+        let load_factor_g = -adj_force_body.z / (total_mass * GRAVITY_MPS2);
 
-        let total_moment_body = moment_body_aero_prop + ground.moment_body_nm;
+        let total_moment_body =
+            moment_body_aero_prop + ground.moment_body_nm + DVec3::new(sys.lateral_fuel_roll_nm, 0.0, 0.0);
         let i_omega = self.inertia.mul_vec(state.omega_body_rps);
         let gyro_term = state.omega_body_rps.cross(i_omega);
         let d_omega = self.inv_inertia.mul_vec(total_moment_body - gyro_term);
@@ -670,17 +741,12 @@ impl FlightSimulator {
     }
 
     fn consume_fuel(&mut self, burn_kg: f64) {
-        if self.state.fuel_aux_kg > 0.0 {
-            let take = burn_kg.min(self.state.fuel_aux_kg);
-            self.state.fuel_aux_kg -= take;
-            let rem = burn_kg - take;
-            if rem <= 0.0 {
-                return;
-            }
-        }
-        let half = 0.5 * burn_kg;
-        self.state.fuel_left_kg = (self.state.fuel_left_kg - half).max(0.0);
-        self.state.fuel_right_kg = (self.state.fuel_right_kg - half).max(0.0);
+        let _ = self.systems.draw_fuel(
+            burn_kg,
+            &mut self.state.fuel_left_kg,
+            &mut self.state.fuel_right_kg,
+            &mut self.state.fuel_aux_kg,
+        );
     }
 
     fn update_electrical(&mut self, inputs: &ControlInputs, dt: f64) {

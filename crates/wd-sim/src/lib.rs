@@ -3,15 +3,19 @@
 pub mod failures;
 pub mod fixed_wing;
 pub mod ground;
+pub mod hazards;
 pub mod integrator;
 pub mod jsbsim_ref;
 pub mod rotorcraft;
 pub mod state;
+pub mod systems;
 
 pub use failures::FailureState;
+pub use hazards::{MicroburstCell, WakeVortexTube, WeatherHazardField};
 pub use integrator::{FlightSimulator, SimSnapshot, FIXED_SIM_DT};
 pub use jsbsim_ref::{run_jsbsim_reference_suite, JsbsimCaseResult, JsbsimReferenceReport};
 pub use state::{
     ControlInputs, CrashReason, FlatTerrain, GearContactTelemetry, RigidBodyState, SimError,
     SimProfile, SimTelemetry, TerrainSample, TerrainSurfaceQuery, TimeAccel,
 };
+pub use systems::{AircraftSystemsState, FuelSelector, SystemsEffects};
