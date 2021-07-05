@@ -1,12 +1,27 @@
 //! Navigation database, VOR/ILS/DME radio stack, flight planning, and procedures.
 
+pub mod airways;
+pub mod atis;
 pub mod flight_plan;
+pub mod holding;
 pub mod navaids;
 pub mod procedures;
 pub mod radio;
 
+pub use airways::{
+    estimate_magnetic_variation_deg, true_to_magnetic_deg, AirwayFix, AirwayNetwork,
+    AirwaySegment, RoutePlanSummary,
+};
+pub use atis::AtisBroadcast;
 pub use flight_plan::{FlightPlan, LegProgress, NavLeg, NavWaypoint};
-pub use navaids::{all_navaids, navaids_for_region, NavaidKind, NavaidSpec, RadioFrequencySet};
+pub use holding::{
+    compute_dme_arc_steer_deg, compute_vnav_required_vsi_fpm, HoldEntryProcedure,
+    HoldTurnDirection, HoldingGuidance, HoldingPatternSpec,
+};
+pub use navaids::{
+    all_navaids, navaids_for_region, radio_frequencies_for_airport, NavaidKind, NavaidSpec,
+    RadioFrequencySet,
+};
 pub use procedures::{procedures_for_airport, ApproachProcedure, ProcedureLeg, ProcedureType};
 pub use radio::{CdiState, NavComRadioStack, ToFromFlag, TransponderMode};
 
