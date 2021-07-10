@@ -3,11 +3,14 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::time::Instant;
-use wd_aircraft::{get_aircraft_by_id, AircraftSpec, CockpitPanelSpec, GltfAsset, ShippedAircraftId};
+use wd_aircraft::{
+    compute_performance_card, get_aircraft_by_id, AircraftSpec, CockpitPanelSpec, GltfAsset,
+    PerformanceCard, ShippedAircraftId, WeightBalanceEvaluation, WeightBalanceManifest,
+};
 use wd_audio::{AudioMixTelemetry, ProceduralAudioEngine};
 use wd_cockpit::{
-    AccessibilitySettings, CameraMode, ChecklistPhase, ChecklistState, CockpitCamera,
-    CockpitInstruments,
+    AccessibilitySettings, AvionicsSuite, CameraMode, ChecklistPhase, ChecklistState,
+    CockpitCamera, CockpitInstruments,
 };
 use wd_controls::{
     CalibrationWizard, ControlAxis, ControlBindingProfile, ControllerHealthMonitor,
@@ -15,8 +18,12 @@ use wd_controls::{
 };
 use wd_math::DVec3;
 use wd_missions::{
-    get_mission_by_id, AutoFlightPilot, CampaignProgress, MissionOutcome, MissionRunner,
-    MissionSpec,
+    get_mission_by_id, AutoFlightPilot, CampaignProgress, FlightDebrief, FlightDebriefTracker,
+    MissionOutcome, MissionRunner, MissionSpec,
+};
+use wd_nav::{
+    radio_frequencies_for_airport, AirwayNetwork, AtisBroadcast, NavComRadioStack, RoutePlanSummary,
+    ToFromFlag,
 };
 use wd_render_gpu::{build_scene_buffers_with_wind, GpuSceneData};
 use wd_scenery::{
@@ -67,9 +74,17 @@ pub struct SimulatorSession {
     pub instruments: CockpitInstruments,
     pub checklist: ChecklistState,
     pub a11y: AccessibilitySettings,
+    pub avionics: AvionicsSuite,
+    pub radio_stack: NavComRadioStack,
+    pub airway_network: AirwayNetwork,
+    pub active_route: Option<RoutePlanSummary>,
+    pub atis: AtisBroadcast,
+    pub wb_manifest: WeightBalanceManifest,
     pub audio: ProceduralAudioEngine,
     pub last_audio_mix: Option<AudioMixTelemetry>,
     pub mission_runner: Option<MissionRunner>,
+    pub debrief_tracker: FlightDebriefTracker,
+    pub last_debrief: Option<FlightDebrief>,
     pub last_mission_outcome: Option<MissionOutcome>,
     pub campaign_progress: CampaignProgress,
     pub recorder: Option<FlightRecorder>,
@@ -160,6 +175,14 @@ impl SimulatorSession {
         camera.mode = CameraMode::ExternalChase;
 
         let recorder = Some(FlightRecorder::start(&airport.icao, &sim));
+        let wb_manifest = WeightBalanceManifest::default_for_aircraft(&spec);
+        let avionics = AvionicsSuite::for_aircraft(&spec);
+        let freqs = radio_frequencies_for_airport(&airport.icao);
+        let mut radio_stack = NavComRadioStack::default();
+        radio_stack.com1_active_mhz = freqs.tower_mhz;
+        radio_stack.com1_standby_mhz = freqs.atis_mhz;
+        let airway_network = AirwayNetwork::build_catalog();
+        let atis = AtisBroadcast::generate(&airport, &weather, 0, &[]);
 
         Ok(Self {
             mode: SessionMode::FreeFlight,
@@ -183,9 +206,17 @@ impl SimulatorSession {
             instruments,
             checklist,
             a11y: AccessibilitySettings::default(),
+            avionics,
+            radio_stack,
+            airway_network,
+            active_route: None,
+            atis,
+            wb_manifest,
             audio: ProceduralAudioEngine::new(),
             last_audio_mix: None,
             mission_runner: None,
+            debrief_tracker: FlightDebriefTracker::new(),
+            last_debrief: None,
             last_mission_outcome: None,
             campaign_progress: CampaignProgress::new(),
             recorder,
@@ -218,6 +249,11 @@ impl SimulatorSession {
         self.streamer.preload_around(&self.world, self.sim.state.pos_ned_m);
         self.camera.tower_pos_ned = self.airport.tower_ned_m;
         self.mode = SessionMode::Mission;
+        self.wb_manifest = WeightBalanceManifest::default_for_aircraft(&self.spec);
+        self.avionics = AvionicsSuite::for_aircraft(&self.spec);
+        self.atis = AtisBroadcast::generate(&self.airport, &self.weather, 0, &[]);
+        self.debrief_tracker = FlightDebriefTracker::new();
+        self.last_debrief = None;
         self.last_mission_outcome = None;
         self.track_history_ned.clear();
         self.recorder = Some(FlightRecorder::start(&self.airport.icao, &self.sim));
@@ -262,6 +298,45 @@ impl SimulatorSession {
             runner.sim.atmosphere = self.weather.atmosphere;
             runner.sim.wind = self.weather.wind.clone();
         }
+        self.atis = AtisBroadcast::generate(&self.airport, &self.weather, 0, &[]);
+    }
+
+    pub fn plan_route_to(&mut self, dest_icao: &str, cruise_alt_ft: f64) -> Result<(), String> {
+        let tas = self.spec.limits.vno_kt.max(100.0) * 0.85;
+        let route = self
+            .airway_network
+            .plan_airway_route(
+                &self.airport.icao,
+                dest_icao,
+                cruise_alt_ft,
+                tas,
+                &self.spec,
+                &self.weather.wind,
+            )
+            .map_err(|e| e.to_string())?;
+        self.active_route = Some(route);
+        Ok(())
+    }
+
+    pub fn current_weight_balance(&self) -> WeightBalanceEvaluation {
+        let s = &self.active_sim().state;
+        self.wb_manifest
+            .evaluate(&self.spec, s.fuel_left_kg, s.fuel_right_kg, s.fuel_aux_kg)
+    }
+
+    pub fn current_performance_card(&self) -> PerformanceCard {
+        let sim = self.active_sim();
+        let atm = sim.atmosphere.sample(self.airport.elevation_m);
+        let hw = self.weather.wind.surface_speed_mps * wd_math::MPS_TO_KT;
+        compute_performance_card(
+            &self.spec,
+            sim.spec
+                .mass
+                .total_mass_kg(sim.state.total_fuel_kg(), sim.state.payload_kg),
+            &atm,
+            hw,
+            0.0,
+        )
     }
 
     pub fn ingest_hotas_axes(&mut self, device_present: bool, raw_axes: &BTreeMap<ControlAxis, f64>) {
@@ -315,17 +390,21 @@ impl SimulatorSession {
                                 self.inputs = AutoFlightPilot::compute_mission_inputs(runner);
                             }
                             let _ = runner.step(&self.inputs);
+                            self.debrief_tracker
+                                .observe(&runner.sim.last_telemetry, FIXED_SIM_DT);
                             if let Some(rec) = &mut self.recorder {
                                 rec.record_tick(&self.inputs, &runner.sim);
                             }
                             if runner.is_complete() && self.last_mission_outcome.is_none() {
                                 let out = runner.evaluate_outcome();
+                                let deb = self.debrief_tracker.finalize(&self.spec, &out);
                                 self.campaign_progress.record_attempt(
                                     &out.mission_id,
                                     out.passed,
                                     out.score,
                                     out.airborne_duration_s,
                                 );
+                                self.last_debrief = Some(deb);
                                 self.last_mission_outcome = Some(out);
                             }
                         }
@@ -382,6 +461,18 @@ impl SimulatorSession {
         );
         self.checklist
             .update_from_sim(&self.spec, &state_clone, &tel_clone, &self.inputs);
+        let ac_geo = self.airport.tangent_frame().ned_to_geo(pos_ned);
+        let cdi = self.radio_stack.evaluate_nav1(ac_geo);
+        self.avionics.nav1_ident = cdi.tuned_ident.unwrap_or_else(|| "---".into());
+        self.avionics.nav1_cdi_dots = cdi.lateral_deflection_norm * 2.0;
+        self.avionics.nav1_gs_dots = cdi.glideslope_deflection_norm.map(|g| g * 2.0);
+        self.avionics.nav1_dme_nm = cdi.dme_distance_nm.unwrap_or(0.0);
+        self.avionics.nav1_to_from = match cdi.to_from {
+            ToFromFlag::To => "TO".into(),
+            ToFromFlag::From => "FR".into(),
+            ToFromFlag::Off => "--".into(),
+        };
+        self.avionics.fd.update(&self.instruments);
         let (_, mix) = self.audio.synthesize_frame(&self.spec, &tel_clone, 368);
         self.last_audio_mix = Some(mix);
         let _ = attitude;

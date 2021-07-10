@@ -40,4 +40,15 @@ fn simulator_session_runs_mission_disconnect_recovery_and_replay() {
     // Offline map renders cleanly
     let map_rgba = sess.render_offline_map(128, 128);
     assert_eq!(map_rgba.len(), 128 * 128 * 4);
+
+    // Weight & Balance, Performance, ATIS, and Multi-Region Airway Solver work inside session
+    let wb = sess.current_weight_balance();
+    assert!(wb.flight_legal);
+    let perf = sess.current_performance_card();
+    assert!(perf.takeoff_ground_roll_m > 50.0);
+    assert_eq!(sess.atis.airport_icao, "KPAE");
+
+    sess.plan_route_to("KSQL", 10500.0).unwrap();
+    let route = sess.active_route.as_ref().unwrap();
+    assert!(route.flight_plan.total_distance_nm > 450.0);
 }

@@ -17,6 +17,7 @@ wd-scenery = { path = "../wd-scenery" }
 wd-controls = { path = "../wd-controls" }
 wd-cockpit = { path = "../wd-cockpit" }
 wd-missions = { path = "../wd-missions" }
+wd-nav = { path = "../wd-nav" }
 wd-audio = { path = "../wd-audio" }
 wd-render-gpu = { path = "../wd-render-gpu" }
 wd-render-soft = { path = "../wd-render-soft" }

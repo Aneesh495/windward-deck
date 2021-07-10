@@ -17,6 +17,9 @@ pub struct UiPanelState {
     pub show_map: bool,
     pub show_calibration: bool,
     pub show_diagnostics: bool,
+    pub show_nav_atis: bool,
+    pub show_wb_systems: bool,
+    pub route_dest_icao: String,
     pub selected_aircraft: Option<ShippedAircraftId>,
     pub selected_icao: String,
     pub selected_weather: WeatherPreset,
@@ -36,6 +39,9 @@ impl UiPanelState {
             show_map: true,
             show_calibration: false,
             show_diagnostics: false,
+            show_nav_atis: false,
+            show_wb_systems: false,
+            route_dest_icao: "KSQL".into(),
             selected_aircraft: Some(ShippedAircraftId::Wd172Skycrest),
             selected_icao: session.airport.icao.clone(),
             selected_weather: session.weather.preset,
@@ -84,6 +90,8 @@ impl UiPanelState {
                 ui.toggle_value(&mut self.show_map, "Offline Map");
                 ui.toggle_value(&mut self.show_calibration, "Controls & A11y");
                 ui.toggle_value(&mut self.show_diagnostics, "Telemetry");
+                ui.toggle_value(&mut self.show_nav_atis, "Nav & ATIS");
+                ui.toggle_value(&mut self.show_wb_systems, "W&B & Failures");
                 if session.mode == SessionMode::Mission {
                     ui.checkbox(&mut session.auto_pilot_assist, "Auto-Demo Pilot");
                 }
@@ -318,6 +326,79 @@ impl UiPanelState {
                             _ => CameraMode::Cockpit,
                         };
                     }
+                    if let Some(deb) = &session.last_debrief {
+                        ui.separator();
+                        ui.strong(format!("Debrief Grade: {}", deb.overall_grade));
+                        ui.small(format!(
+                            "Max Bank {:.1} | Max G {:.2} | Fuel {:.1} kg",
+                            deb.max_bank_deg, deb.max_load_factor_g, deb.fuel_burned_kg
+                        ));
+                    }
+                });
+        }
+
+        // Navigation, Airway Flight Plan & ATIS Window
+        if self.show_nav_atis {
+            egui::Window::new("Navigation, Airways & ATIS")
+                .open(&mut self.show_nav_atis)
+                .default_width(360.0)
+                .show(ctx, |ui| {
+                    ui.strong(format!(
+                        "{} ATIS Information {} ({:.2} MHz)",
+                        session.atis.airport_icao,
+                        session.atis.info_letter,
+                        session.atis.freq_mhz
+                    ));
+                    ui.small(format!("METAR: {}", session.atis.metar.raw_text));
+                    ui.separator();
+                    ui.horizontal(|ui| {
+                        ui.label("Dest ICAO:");
+                        ui.text_edit_singleline(&mut self.route_dest_icao);
+                        if ui.button("Solve Airway Route").clicked() {
+                            let target = self.route_dest_icao.trim().to_ascii_uppercase();
+                            let _ = session.plan_route_to(&target, 9000.0);
+                        }
+                    });
+                    if let Some(route) = &session.active_route {
+                        ui.label(format!(
+                            "{} -> {} | {:.1} NM | ETE {:.0} min | Fuel {:.1} kg",
+                            route.flight_plan.departure_icao,
+                            route.flight_plan.destination_icao,
+                            route.flight_plan.total_distance_nm,
+                            route.flight_plan.total_ete_min,
+                            route.total_required_fuel_kg
+                        ));
+                        ui.small(format!("Airways: {}", route.airway_hops.join(" -> ")));
+                    }
+                });
+        }
+
+        // Weight & Balance, Performance & Emergency Systems Window
+        if self.show_wb_systems {
+            egui::Window::new("Weight, Balance, Performance & Systems")
+                .open(&mut self.show_wb_systems)
+                .default_width(360.0)
+                .show(ctx, |ui| {
+                    let wb = session.current_weight_balance();
+                    let perf = session.current_performance_card();
+                    ui.label(format!(
+                        "Gross: {:.1} kg | CG: {:.3} m ({:.1}% MAC) | Legal: {}",
+                        wb.total_mass_kg, wb.cg_longitudinal_m, wb.cg_percent_mac, wb.flight_legal
+                    ));
+                    ui.small(format!(
+                        "DA: {:.0} ft | VR {:.0} kt | T/O Roll {:.0} m | ROC {:.0} fpm",
+                        perf.density_altitude_ft,
+                        perf.vr_corrected_kt,
+                        perf.takeoff_ground_roll_m,
+                        perf.estimated_roc_fpm
+                    ));
+                    ui.separator();
+                    ui.strong("Failure & De-Ice Controls");
+                    ui.checkbox(&mut session.sim.systems.pitot_heat_on, "Pitot Heat");
+                    ui.checkbox(&mut session.sim.systems.airframe_deice_on, "Airframe De-Ice");
+                    ui.checkbox(&mut session.sim.failures.engine_failed, "Inject Engine Failure");
+                    ui.checkbox(&mut session.sim.failures.alternator_failed, "Inject Alternator Failure");
+                    ui.checkbox(&mut session.sim.failures.pitot_blocked, "Inject Pitot Blockage");
                 });
         }
     }

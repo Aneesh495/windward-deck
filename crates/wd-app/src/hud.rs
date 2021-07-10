@@ -157,6 +157,39 @@ pub fn draw_cockpit_hud(ctx: &egui::Context, session: &SimulatorSession) {
         Color32::LIGHT_GRAY,
     );
 
+    // 5. Compact NAV1 CDI / DME / Transponder ribbon above PFD
+    let nav_rect = Rect::from_min_size(
+        Pos2::new(pfd_rect.left(), pfd_rect.top() - 26.0),
+        Vec2::new(pfd_w, 22.0),
+    );
+    painter.rect_filled(nav_rect, 4.0, bg);
+    let cdi_bar_cx = nav_rect.center().x + (session.avionics.nav1_cdi_dots as f32 * 18.0).clamp(-36.0, 36.0);
+    painter.text(
+        Pos2::new(nav_rect.left() + 10.0, nav_rect.center().y),
+        Align2::LEFT_CENTER,
+        format!(
+            "NAV1 {:.2} {} DME {:.1}nm {}",
+            session.radio_stack.nav1_active_mhz,
+            session.avionics.nav1_ident,
+            session.avionics.nav1_dme_nm,
+            session.avionics.nav1_to_from
+        ),
+        FontId::monospace(10.5 * scale),
+        accent,
+    );
+    painter.circle_filled(
+        Pos2::new(cdi_bar_cx, nav_rect.center().y),
+        4.0,
+        Color32::from_rgb(255, 110, 240),
+    );
+    painter.text(
+        Pos2::new(nav_rect.right() - 10.0, nav_rect.center().y),
+        Align2::RIGHT_CENTER,
+        format!("XPDR {}", session.avionics.transponder_squawk),
+        FontId::monospace(10.5 * scale),
+        fg,
+    );
+
     // Top-right PAPI & Annunciator Strip
     if let Some(papi) = inst.papi {
         let papi_rect = Rect::from_min_size(Pos2::new(screen.right() - 250.0, 44.0), Vec2::new(238.0, 32.0));
