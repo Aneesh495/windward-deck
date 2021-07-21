@@ -2,6 +2,7 @@
 //! offline vector/elevation maps, weather presets, and time-of-day solar lighting.
 
 pub mod airports;
+pub mod corridor;
 pub mod metar;
 pub mod offline_map;
 pub mod props;
@@ -12,6 +13,9 @@ pub mod weather;
 pub use airports::{
     all_airports, get_airport_by_icao, AirportSpec, HelipadSpec, PapiIndication, ParkingStandSpec,
     RegionId, RunwayEnd, RunwaySpec, SurfaceKind,
+};
+pub use corridor::{
+    AirspaceClass, AirspaceVolume, CorridorWorld, HardwareProfileTier, HardwareSpecRecommendation,
 };
 pub use metar::MetarReport;
 pub use offline_map::{render_offline_map_rgba, OfflineMapData, OfflineMapStyle};
