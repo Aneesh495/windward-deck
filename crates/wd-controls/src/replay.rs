@@ -114,6 +114,57 @@ impl FlightReplay {
         let text = std::fs::read_to_string(path).map_err(|e| ControlError::Io(e.to_string()))?;
         serde_json::from_str(&text).map_err(|e| ControlError::Io(e.to_string()))
     }
+
+    /// Reconstructs an exact `FlightSimulator` state at `target_tick` using nearest RLE keyframe.
+    pub fn seek_to_tick(
+        &self,
+        target_tick: u64,
+        terrain: &dyn TerrainSurfaceQuery,
+    ) -> Result<FlightSimulator, ControlError> {
+        let clamped_target = target_tick.min(self.total_ticks);
+        let spec = get_aircraft_by_id(&self.aircraft_id)
+            .map_err(|e| ControlError::ReplayIntegrity(e.to_string()))?;
+        let mut sim = FlightSimulator::new(
+            spec,
+            self.initial_snapshot.profile,
+            self.initial_snapshot.atmosphere,
+            self.initial_snapshot.wind.clone(),
+            42,
+        )
+        .map_err(|e| ControlError::ReplayIntegrity(e.to_string()))?;
+
+        // Find highest keyframe <= clamped_target
+        let mut start_tick = 0u64;
+        let mut start_snap = &self.initial_snapshot;
+        for (kf_tick, kf_snap) in &self.keyframes {
+            if *kf_tick <= clamped_target && *kf_tick >= start_tick {
+                start_tick = *kf_tick;
+                start_snap = kf_snap;
+            }
+        }
+        sim.restore_snapshot(start_snap)
+            .map_err(|e| ControlError::ReplayIntegrity(e.to_string()))?;
+
+        let mut cursor = 0u64;
+        for chunk in &self.frames {
+            let chunk_end = cursor + chunk.repeat_ticks as u64;
+            if chunk_end <= start_tick {
+                cursor = chunk_end;
+                continue;
+            }
+            let from = start_tick.saturating_sub(cursor);
+            let to = clamped_target.min(chunk_end).saturating_sub(cursor);
+            for _ in from..to {
+                sim.step_fixed(&chunk.inputs, terrain)
+                    .map_err(|e| ControlError::ReplayIntegrity(e.to_string()))?;
+            }
+            cursor = chunk_end;
+            if cursor >= clamped_target {
+                break;
+            }
+        }
+        Ok(sim)
+    }
 }
 
 pub struct FlightRecorder {

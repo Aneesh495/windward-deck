@@ -3,6 +3,7 @@
 pub mod binding;
 pub mod calibration;
 pub mod headtrack;
+pub mod presets;
 pub mod replay;
 
 pub use binding::{
@@ -10,4 +11,5 @@ pub use binding::{
 };
 pub use calibration::{CalibrationReport, CalibrationWizard, ControllerHealthMonitor, ControllerStatus};
 pub use headtrack::HeadLookState;
+pub use presets::{diagnose_axis_curve, AxisCurveDiagnostics, HardwarePresetTemplate};
 pub use replay::{FlightRecorder, FlightReplay, ReplayFrameDelta, ReplayReport};

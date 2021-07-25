@@ -81,3 +81,50 @@ fn opentrack_udp_packet_updates_headlook() {
     assert!(hl.head_tracker_connected);
     assert!((hl.yaw_rad - 25.0_f64.to_radians()).abs() < 1e-6);
 }
+
+#[test]
+fn hotas_preset_templates_validate_and_replay_seeks_via_keyframe() {
+    for tpl in [
+        HardwarePresetTemplate::KeyboardMousePrecision,
+        HardwarePresetTemplate::ThrustmasterT16000Hotas,
+        HardwarePresetTemplate::HoneycombYokeQuadrant,
+        HardwarePresetTemplate::GamepadDualAnalog,
+        HardwarePresetTemplate::HelicopterCyclicPedalRig,
+    ] {
+        let profile = tpl.build_profile();
+        profile.validate().unwrap();
+        let diag = diagnose_axis_curve(ControlAxis::Roll, &profile.axes[&ControlAxis::Roll]);
+        assert!(diag.monotonic_non_decreasing);
+        assert!(diag.center_deadzone_zero);
+    }
+
+    let spec = get_aircraft_by_id(ShippedAircraftId::Wd172Skycrest.as_str()).unwrap();
+    let terrain = FlatTerrain { elevation_m: 0.0 };
+    let mut sim = FlightSimulator::new(
+        spec,
+        SimProfile::Assisted,
+        AtmosphereState::default(),
+        WindField::default(),
+        9,
+    )
+    .unwrap();
+    sim.place_in_flight(0.0, 0.0, 800.0, 0.0, 1.0, 0.0, 46.0, false);
+    let mut rec = FlightRecorder::start("KPAE", &sim);
+    let mut inp = ControlInputs {
+        throttle: 0.72,
+        ..Default::default()
+    };
+    let mut expected_mid = None;
+    for t in 1..=360 {
+        inp.aileron = if t > 180 { 0.12 } else { 0.0 };
+        sim.step_fixed(&inp, &terrain).unwrap();
+        rec.record_tick(&inp, &sim);
+        if t == 300 {
+            expected_mid = Some(sim.state.pos_ned_m);
+        }
+    }
+    let replay = rec.finish(&sim);
+    let sought = replay.seek_to_tick(300, &terrain).unwrap();
+    let diff = (sought.state.pos_ned_m - expected_mid.unwrap()).length();
+    assert!(diff < 1e-6, "keyframe replay seek drift {} m", diff);
+}
