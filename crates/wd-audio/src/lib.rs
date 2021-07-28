@@ -16,6 +16,7 @@ pub struct AudioMixTelemetry {
     pub stall_tone_active: bool,
     pub overspeed_tone_active: bool,
     pub vrs_buffet_gain: f32,
+    pub tire_chirp_active: bool,
     pub rms_level: f32,
     pub provenance_license: String,
 }
@@ -25,6 +26,9 @@ pub struct ProceduralAudioEngine {
     phase_engine: f32,
     phase_blade: f32,
     phase_warn: f32,
+    phase_chirp: f32,
+    chirp_env: f32,
+    prev_on_ground: bool,
     noise_seed: u32,
 }
 
@@ -40,6 +44,9 @@ impl ProceduralAudioEngine {
             phase_engine: 0.0,
             phase_blade: 0.0,
             phase_warn: 0.0,
+            phase_chirp: 0.0,
+            chirp_env: 0.0,
+            prev_on_ground: true,
             noise_seed: 0x1357_9BDF,
         }
     }
@@ -72,6 +79,13 @@ impl ProceduralAudioEngine {
         };
         let vrs_gain = if tel.vrs_warning { 0.35 } else { 0.0 };
 
+        // Trigger tire spin-up chirp on airborne -> ground touchdown transition with forward speed
+        if !self.prev_on_ground && tel.on_ground && tel.ground_speed_kt > 18.0 {
+            self.chirp_env = 1.0;
+        }
+        self.prev_on_ground = tel.on_ground;
+        let tire_chirp_active = self.chirp_env > 0.05;
+
         let dt = 1.0 / SAMPLE_RATE_HZ as f32;
         let mut sum_sq = 0.0_f64;
 
@@ -79,6 +93,7 @@ impl ProceduralAudioEngine {
             self.phase_engine = (self.phase_engine + engine_hz * dt).fract();
             self.phase_blade = (self.phase_blade + blade_slap_hz * dt).fract();
             self.phase_warn = (self.phase_warn + warn_hz * dt).fract();
+            self.phase_chirp = (self.phase_chirp + 1380.0 * dt).fract();
 
             // Deterministic xorshift wind noise
             self.noise_seed ^= self.noise_seed << 13;
@@ -90,7 +105,8 @@ impl ProceduralAudioEngine {
             if engine_hz > 1.0 {
                 let s1 = (self.phase_engine * TAU).sin();
                 let s2 = (self.phase_engine * TAU * 2.0).sin() * 0.45;
-                sample += (s1 + s2) * (0.14 + 0.22 * pwr);
+                let s3 = (self.phase_engine * TAU * 3.0).sin() * 0.18;
+                sample += (s1 + s2 + s3) * (0.14 + 0.22 * pwr);
             }
             if blade_slap_hz > 1.0 {
                 let blade_pulse = ((self.phase_blade * TAU).sin()).powi(3);
@@ -99,6 +115,10 @@ impl ProceduralAudioEngine {
             if warn_hz > 1.0 {
                 let gate = if (self.phase_warn * 4.0).fract() < 0.6 { 1.0 } else { 0.0 };
                 sample += (self.phase_warn * TAU).sin() * 0.24 * gate;
+            }
+            if self.chirp_env > 0.01 {
+                sample += ((self.phase_chirp * TAU).sin() * 0.45 + noise * 0.35) * self.chirp_env;
+                self.chirp_env *= 0.9985;
             }
 
             let clamped = sample.clamp(-0.95, 0.95);
@@ -114,6 +134,7 @@ impl ProceduralAudioEngine {
             stall_tone_active: tel.stall_warning,
             overspeed_tone_active: tel.overspeed_warning || tel.low_rotor_rpm_warning,
             vrs_buffet_gain: vrs_gain,
+            tire_chirp_active,
             rms_level: rms,
             provenance_license: "MIT - Windward Deck Procedural Synthesizer".into(),
         };
