@@ -39,4 +39,16 @@ fn multi_airport_corridor_exceeds_150km_and_preserves_runway_elevations_and_seam
     assert_eq!(hw.len(), 2);
     assert_eq!(hw[0].tier, HardwareProfileTier::MinimumCpuSoftOrEntryGpu);
     assert_eq!(hw[1].tier, HardwareProfileTier::PreferredHardwareGpu);
+
+    let world = wd_scenery::SceneryWorld::for_airport(kpae);
+    let chart = wd_scenery::render_sectional_chart_rgba(
+        &world,
+        Some(&corridor),
+        wd_math::DVec3::ZERO,
+        wd_math::DVec3::new(300.0, 200.0, -500.0),
+        145.0,
+        &[wd_math::DVec3::ZERO, wd_math::DVec3::new(300.0, 200.0, -500.0)],
+        &wd_scenery::ChartRenderOptions::default(),
+    );
+    assert_eq!(chart.rgba.len(), 384 * 384 * 4);
 }
