@@ -1,5 +1,6 @@
 //! 120 Hz 6-DoF civilian fixed-wing and rotary-wing flight simulation core.
 
+pub mod autopilot;
 pub mod failures;
 pub mod fixed_wing;
 pub mod ground;
@@ -10,6 +11,7 @@ pub mod rotorcraft;
 pub mod state;
 pub mod systems;
 
+pub use autopilot::{solve_steady_trim, AutopilotConfig, DigitalAutopilot, LateralApMode, TrimSolution, VerticalApMode};
 pub use failures::FailureState;
 pub use hazards::{MicroburstCell, WakeVortexTube, WeatherHazardField};
 pub use integrator::{FlightSimulator, SimSnapshot, FIXED_SIM_DT};

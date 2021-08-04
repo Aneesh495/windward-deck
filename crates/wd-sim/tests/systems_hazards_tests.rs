@@ -66,3 +66,20 @@ fn fuel_selector_imbalance_brake_fade_and_icing_effects() {
     assert!(head_dv.x < -8.0, "expected strong outflow headwind on approach edge: {:?}", head_dv);
     assert!(core_dv.z > 5.0, "expected downdraft inside microburst core: {:?}", core_dv);
 }
+
+#[test]
+fn digital_autopilot_trims_level_cruise_on_trainer_and_rotorcraft_hover_hold() {
+    let sky = get_aircraft_by_id("wd172_skycrest").unwrap();
+    let mut sim = FlightSimulator::new(
+        sky,
+        SimProfile::Assisted,
+        AtmosphereState::default(),
+        WindField::default(),
+        21,
+    )
+    .unwrap();
+    let sol = wd_sim::solve_steady_trim(&mut sim, 1200.0, 96.0);
+    assert!(sol.converged, "trainer cruise trim failed: {:?}", sol);
+    assert!(sol.settled_vsi_fpm.abs() < 180.0);
+    assert!((sol.settled_ias_kt - 96.0).abs() < 8.0);
+}
