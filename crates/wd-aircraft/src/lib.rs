@@ -3,12 +3,14 @@
 pub mod cockpit_mesh;
 pub mod fleet;
 pub mod gltf;
+pub mod livery;
 pub mod schema;
 pub mod weight_balance;
 
 pub use cockpit_mesh::{CockpitPanelSpec, GaugeMount, MeshSegment};
 pub use fleet::{all_aircraft, get_aircraft_by_id, ShippedAircraftId};
 pub use gltf::{GltfAsset, GltfDocument, MeshPart, MeshPrimitive, SubPartRole, Vertex};
+pub use livery::{liveries_for_aircraft, AircraftLivery};
 pub use schema::{
     AeroTables, AircraftError, AircraftFamily, AircraftSpec, CockpitLimits, ConfigVersion,
     ElectricalSpec, EngineKind, FuelSpec, GearPointSpec, LandingGearSpec, MassInertiaSpec,

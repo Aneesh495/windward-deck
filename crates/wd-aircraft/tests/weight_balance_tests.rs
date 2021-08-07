@@ -46,4 +46,10 @@ fn high_density_altitude_increases_takeoff_roll_and_reduces_hover_margin() {
     let heli_sl = compute_performance_card(&alpine, alpine.mass.max_takeoff_mass_kg, &sl, 0.0, 0.0);
     let heli_hi = compute_performance_card(&alpine, alpine.mass.max_takeoff_mass_kg, &high, 0.0, 0.0);
     assert!(heli_hi.hover_oge_margin_pct.unwrap() < heli_sl.hover_oge_margin_pct.unwrap());
+
+    for spec in all_aircraft() {
+        let livs = wd_aircraft::liveries_for_aircraft(&spec);
+        assert!(!livs.is_empty());
+        assert!(!livs[0].placard_limitations.is_empty());
+    }
 }
