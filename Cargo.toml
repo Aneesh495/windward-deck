@@ -14,6 +14,7 @@ members = [
     "crates/wd-render-gpu",
     "crates/wd-app",
     "crates/wd-nav",
+    "crates/wd-atc",
 ]
 
 [workspace.package]

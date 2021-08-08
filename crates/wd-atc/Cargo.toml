@@ -1,0 +1,13 @@
+[package]
+name = "wd-atc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "ATC Tower/Ground/Approach phraseology, AI pattern traffic, runway incursion detection, and TCAS II alerts"
+
+[dependencies]
+wd-math = { path = "../wd-math" }
+wd-scenery = { path = "../wd-scenery" }
+wd-nav = { path = "../wd-nav" }
+serde = { workspace = true }
+thiserror = { workspace = true }
