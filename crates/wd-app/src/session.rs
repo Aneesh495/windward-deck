@@ -4,8 +4,13 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::time::Instant;
 use wd_aircraft::{
-    compute_performance_card, get_aircraft_by_id, AircraftSpec, CockpitPanelSpec, GltfAsset,
-    PerformanceCard, ShippedAircraftId, WeightBalanceEvaluation, WeightBalanceManifest,
+    compute_performance_card, get_aircraft_by_id, liveries_for_aircraft, AircraftLivery,
+    AircraftSpec, CockpitPanelSpec, GltfAsset, PerformanceCard, ShippedAircraftId,
+    WeightBalanceEvaluation, WeightBalanceManifest,
+};
+use wd_atc::{
+    evaluate_tcas, AtcController, AtcInstruction, RunwayIncursionAlert, TcasAdvisory,
+    TrafficPatternManager,
 };
 use wd_audio::{AudioMixTelemetry, ProceduralAudioEngine};
 use wd_cockpit::{
@@ -31,7 +36,7 @@ use wd_scenery::{
     SceneryWorld, SkyLightingState, StreamingBudget, TerrainStreamer, TimeOfDayPreset,
     WeatherCondition, WeatherPreset,
 };
-use wd_sim::{ControlInputs, FlightSimulator, SimProfile, FIXED_SIM_DT};
+use wd_sim::{ControlInputs, DigitalAutopilot, FlightSimulator, SimProfile, FIXED_SIM_DT};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -80,6 +85,12 @@ pub struct SimulatorSession {
     pub active_route: Option<RoutePlanSummary>,
     pub atis: AtisBroadcast,
     pub wb_manifest: WeightBalanceManifest,
+    pub livery: AircraftLivery,
+    pub digital_ap: DigitalAutopilot,
+    pub atc: AtcController,
+    pub traffic_mgr: TrafficPatternManager,
+    pub last_tcas: TcasAdvisory,
+    pub last_incursion: RunwayIncursionAlert,
     pub audio: ProceduralAudioEngine,
     pub last_audio_mix: Option<AudioMixTelemetry>,
     pub mission_runner: Option<MissionRunner>,
@@ -183,6 +194,16 @@ impl SimulatorSession {
         radio_stack.com1_standby_mhz = freqs.atis_mhz;
         let airway_network = AirwayNetwork::build_catalog();
         let atis = AtisBroadcast::generate(&airport, &weather, 0, &[]);
+        let livery = liveries_for_aircraft(&spec).into_iter().next().unwrap();
+        let digital_ap = DigitalAutopilot::default();
+        let atc = AtcController::new(airport.clone(), &livery.registration, &atis.info_letter);
+        let traffic_mgr = TrafficPatternManager::seed_for_airport(airport.clone());
+        let last_tcas = evaluate_tcas(sim.state.pos_ned_m, sim.state.vel_ned_mps, &traffic_mgr.traffic);
+        let last_incursion = traffic_mgr.check_ownship_runway_incursion(
+            sim.state.pos_ned_m,
+            sim.state.on_ground,
+            false,
+        );
 
         Ok(Self {
             mode: SessionMode::FreeFlight,
@@ -212,6 +233,12 @@ impl SimulatorSession {
             active_route: None,
             atis,
             wb_manifest,
+            livery,
+            digital_ap,
+            atc,
+            traffic_mgr,
+            last_tcas,
+            last_incursion,
             audio: ProceduralAudioEngine::new(),
             last_audio_mix: None,
             mission_runner: None,
@@ -250,6 +277,10 @@ impl SimulatorSession {
         self.camera.tower_pos_ned = self.airport.tower_ned_m;
         self.mode = SessionMode::Mission;
         self.wb_manifest = WeightBalanceManifest::default_for_aircraft(&self.spec);
+        self.livery = liveries_for_aircraft(&self.spec).into_iter().next().unwrap();
+        self.digital_ap = DigitalAutopilot::default();
+        self.atc = AtcController::new(self.airport.clone(), &self.livery.registration, &self.atis.info_letter);
+        self.traffic_mgr = TrafficPatternManager::seed_for_airport(self.airport.clone());
         self.avionics = AvionicsSuite::for_aircraft(&self.spec);
         self.atis = AtisBroadcast::generate(&self.airport, &self.weather, 0, &[]);
         self.debrief_tracker = FlightDebriefTracker::new();
@@ -379,6 +410,14 @@ impl SimulatorSession {
                 self.sim_accum_s -= FIXED_SIM_DT;
                 match self.mode {
                     SessionMode::FreeFlight => {
+                        if self.digital_ap.cfg.master_engaged {
+                            self.inputs = self.digital_ap.update_controls(
+                                &self.spec,
+                                &self.sim,
+                                &self.inputs,
+                                FIXED_SIM_DT,
+                            );
+                        }
                         let _ = self.sim.step_fixed(&self.inputs, &self.world);
                         if let Some(rec) = &mut self.recorder {
                             rec.record_tick(&self.inputs, &self.sim);
@@ -473,6 +512,16 @@ impl SimulatorSession {
             ToFromFlag::Off => "--".into(),
         };
         self.avionics.fd.update(&self.instruments);
+        self.traffic_mgr.step(wall_dt_s.clamp(FIXED_SIM_DT, 0.05));
+        self.last_tcas = evaluate_tcas(pos_ned, state_clone.vel_ned_mps, &self.traffic_mgr.traffic);
+        let cleared = self
+            .atc
+            .radio_log
+            .iter()
+            .any(|l| matches!(l.clearance, wd_atc::ClearanceKind::ClearedForTakeoff | wd_atc::ClearanceKind::ClearedToLand));
+        self.last_incursion =
+            self.traffic_mgr
+                .check_ownship_runway_incursion(pos_ned, state_clone.on_ground, cleared);
         let (_, mix) = self.audio.synthesize_frame(&self.spec, &tel_clone, 368);
         self.last_audio_mix = Some(mix);
         let _ = attitude;
@@ -508,6 +557,14 @@ impl SimulatorSession {
         );
         let focus = self.streamer.rebase.to_render_yup(pos_ned);
         (scene, pose, focus)
+    }
+
+    pub fn request_atc_taxi(&mut self) -> AtcInstruction {
+        self.atc.request_taxi(&self.weather)
+    }
+
+    pub fn request_atc_takeoff(&mut self) -> AtcInstruction {
+        self.atc.request_takeoff_clearance(&self.weather, &self.traffic_mgr)
     }
 
     pub fn render_offline_map(&self, width: u32, height: u32) -> Vec<u8> {

@@ -393,6 +393,25 @@ impl UiPanelState {
                         perf.estimated_roc_fpm
                     ));
                     ui.separator();
+                    ui.strong(format!("ATC ({} Pattern Traffic) & TCAS", session.traffic_mgr.traffic.len()));
+                    ui.horizontal(|ui| {
+                        if ui.button("Req Taxi").clicked() {
+                            session.request_atc_taxi();
+                        }
+                        if ui.button("Req T/O").clicked() {
+                            session.request_atc_takeoff();
+                        }
+                    });
+                    ui.small(format!(
+                        "TCAS: {} ({:.1} nm) | Incursion: {}",
+                        session.last_tcas.callout_text,
+                        session.last_tcas.slant_range_nm,
+                        session.last_incursion.active
+                    ));
+                    if let Some(last) = session.atc.radio_log.last() {
+                        ui.small(format!("ATC: {}", last.spoken_text));
+                    }
+                    ui.separator();
                     ui.strong("Failure & De-Ice Controls");
                     ui.checkbox(&mut session.sim.systems.pitot_heat_on, "Pitot Heat");
                     ui.checkbox(&mut session.sim.systems.airframe_deice_on, "Airframe De-Ice");

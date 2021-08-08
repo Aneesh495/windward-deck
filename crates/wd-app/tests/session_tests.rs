@@ -51,4 +51,10 @@ fn simulator_session_runs_mission_disconnect_recovery_and_replay() {
     sess.plan_route_to("KSQL", 10500.0).unwrap();
     let route = sess.active_route.as_ref().unwrap();
     assert!(route.flight_plan.total_distance_nm > 450.0);
+
+    // ATC clearances, AI pattern traffic, and TCAS evaluation run inside session
+    let taxi = sess.request_atc_taxi();
+    assert!(taxi.spoken_text.contains("taxi"));
+    let _to = sess.request_atc_takeoff();
+    assert_eq!(sess.traffic_mgr.traffic.len(), 3);
 }
