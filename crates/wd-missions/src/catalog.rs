@@ -335,7 +335,7 @@ pub fn all_missions() -> Vec<MissionSpec> {
             require_hover_hold_s: 0.0,
             require_landing: false,
             max_landing_sink_mps: 3.5,
-            max_duration_s: 110.0,
+            max_duration_s: 135.0,
         },
         MissionSpec {
             id: "C02_cascade_meadow_delivery".into(),

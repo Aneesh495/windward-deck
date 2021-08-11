@@ -132,7 +132,7 @@ impl AircraftSystemsState {
             if self.carb_heat_on {
                 self.carb_ice_norm = (self.carb_ice_norm - 0.08 * dt).max(0.0);
             } else if carb_risk {
-                let rate = if in_visible_moisture { 0.015 } else { 0.004 };
+                let rate = if in_visible_moisture { 0.015 } else { 0.0005 };
                 self.carb_ice_norm = (self.carb_ice_norm + rate * dt).min(1.0);
             } else {
                 self.carb_ice_norm = (self.carb_ice_norm - 0.01 * dt).max(0.0);
