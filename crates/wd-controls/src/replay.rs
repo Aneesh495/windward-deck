@@ -39,7 +39,7 @@ pub struct ReplayReport {
 
 impl FlightReplay {
     pub fn compute_recording_sha256(&self) -> String {
-        let bytes = serde_json::to_vec(&(
+        let val = serde_json::to_value(&(
             &self.aircraft_id,
             &self.airport_icao,
             &self.initial_snapshot,
@@ -48,6 +48,8 @@ impl FlightReplay {
             &self.final_state_sha256,
         ))
         .unwrap_or_default();
+        let canon = canonicalize_json_num(&val);
+        let bytes = serde_json::to_vec(&canon).unwrap_or_default();
         let d = Sha256::digest(&bytes);
         d.iter().map(|b| format!("{:02x}", b)).collect()
     }
@@ -164,6 +166,30 @@ impl FlightReplay {
             }
         }
         Ok(sim)
+    }
+}
+
+fn canonicalize_json_num(v: &serde_json::Value) -> serde_json::Value {
+    match v {
+        serde_json::Value::Number(n) => {
+            if let Some(f) = n.as_f64() {
+                let q = (f * 1e7).round() as i64;
+                serde_json::Value::Number(serde_json::Number::from(q))
+            } else {
+                v.clone()
+            }
+        }
+        serde_json::Value::Array(arr) => {
+            serde_json::Value::Array(arr.iter().map(canonicalize_json_num).collect())
+        }
+        serde_json::Value::Object(map) => {
+            let mut out = serde_json::Map::new();
+            for (k, val) in map {
+                out.insert(k.clone(), canonicalize_json_num(val));
+            }
+            serde_json::Value::Object(out)
+        }
+        _ => v.clone(),
     }
 }
 
