@@ -16,6 +16,7 @@ members = [
     "crates/wd-nav",
     "crates/wd-atc",
     "crates/wd-verify",
+    "crates/wd-cli",
 ]
 
 [workspace.package]

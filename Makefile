@@ -1,4 +1,4 @@
-.PHONY: all bootstrap build test lint-docs diagrams demo acceptance verify clean
+.PHONY: all bootstrap build test lint-docs diagrams demo acceptance verify release clean
 
 all: build test
 
@@ -31,6 +31,9 @@ acceptance: build
 verify: build
 	./target/release/windward verify --bundle evidence/acceptance --out evidence/verification_report.json
 	./target/release/windward neg-controls --bundle evidence/acceptance --out evidence/negative_controls.json
+
+release: build
+	./target/release/windward release --tag v0.1.0 --out-dir dist_pkg/release-v0.1.0
 
 clean:
 	cargo clean
