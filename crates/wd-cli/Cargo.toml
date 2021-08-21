@@ -1,0 +1,31 @@
+[package]
+name = "wd-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Unified Windward Deck operator CLI (`windward`) sharing domain crates with wd-app"
+
+[[bin]]
+name = "windward"
+path = "src/main.rs"
+
+[dependencies]
+wd-math = { path = "../wd-math" }
+wd-aircraft = { path = "../wd-aircraft" }
+wd-sim = { path = "../wd-sim" }
+wd-scenery = { path = "../wd-scenery" }
+wd-controls = { path = "../wd-controls" }
+wd-cockpit = { path = "../wd-cockpit" }
+wd-missions = { path = "../wd-missions" }
+wd-nav = { path = "../wd-nav" }
+wd-atc = { path = "../wd-atc" }
+wd-audio = { path = "../wd-audio" }
+wd-render-soft = { path = "../wd-render-soft" }
+wd-render-gpu = { path = "../wd-render-gpu" }
+wd-app = { path = "../wd-app" }
+wd-verify = { path = "../wd-verify" }
+clap = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+png = { workspace = true }
+chrono = { workspace = true }
