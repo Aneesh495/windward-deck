@@ -3,6 +3,7 @@
 pub mod autopilot;
 pub mod failures;
 pub mod fixed_wing;
+pub mod flight_envelope;
 pub mod ground;
 pub mod hazards;
 pub mod integrator;
@@ -13,6 +14,7 @@ pub mod systems;
 
 pub use autopilot::{solve_steady_trim, AutopilotConfig, DigitalAutopilot, LateralApMode, TrimSolution, VerticalApMode};
 pub use failures::FailureState;
+pub use flight_envelope::{evaluate_flight_envelope, EnvelopeAssessment, EnvelopeStatus};
 pub use hazards::{MicroburstCell, WakeVortexTube, WeatherHazardField};
 pub use integrator::{FlightSimulator, SimSnapshot, FIXED_SIM_DT};
 pub use jsbsim_ref::{run_jsbsim_reference_suite, JsbsimCaseResult, JsbsimReferenceReport};
