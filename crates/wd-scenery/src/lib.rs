@@ -8,6 +8,7 @@ pub mod metar;
 pub mod offline_map;
 pub mod props;
 pub mod streaming;
+pub mod taxi_network;
 pub mod terrain;
 pub mod weather;
 
@@ -27,6 +28,7 @@ pub use props::{windsock_tip_offset_yup, PropKind, SceneryProp, WindsockPose};
 pub use streaming::{
     StreamingBudget, StreamingTelemetry, TerrainStreamer, TerrainTile, TileKey, TileMeshVertex,
 };
+pub use taxi_network::{TaxiEdge, TaxiNetwork, TaxiNode};
 pub use terrain::{
     BiomeKind, OsmBuildingBlock, OsmRoadSegment, SceneryProvenance, SceneryWorld,
 };
