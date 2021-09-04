@@ -397,6 +397,19 @@ pub fn build_scene_buffers_with_wind(
         [0.0, 0.7, 0.12, 0.0],
     );
 
+    let ac_pos = rebase.to_render_yup(state.pos_ned_m);
+    crate::world_lighting::append_airport_lighting_and_sky_stars(
+        &mut world_vertices,
+        &mut world_indices,
+        world,
+        rebase_n,
+        rebase_e,
+        lighting,
+        papi,
+        state.sim_time_s,
+        ac_pos,
+    );
+
     // 4. Soft volumetric-style cloud puffs around sky deck
     if lighting.cloud_coverage > 0.12 {
         let ac_yup = rebase.to_render_yup(state.pos_ned_m);
@@ -561,7 +574,7 @@ fn push_quad(
     inds.extend_from_slice(&[base, base + 1, base + 2, base, base + 2, base + 3]);
 }
 
-fn push_box_to(
+pub(crate) fn push_box_to(
     verts: &mut Vec<GpuVertex>,
     inds: &mut Vec<u32>,
     c: Vec3,
