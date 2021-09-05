@@ -282,6 +282,14 @@ impl SoftwareRenderer {
 
         // Crisp HUD / cockpit instrument readout overlay
         self.draw_hud_overlay(instruments, a11y, camera_mode);
+        crate::cockpit_2d::draw_extended_software_cockpit(
+            &mut self.rgba,
+            self.width,
+            self.height,
+            instruments,
+            a11y,
+            camera_mode,
+        );
 
         let digest = Sha256::digest(&self.rgba);
         let frame_sha256: String = digest.iter().map(|b| format!("{:02x}", b)).collect();
