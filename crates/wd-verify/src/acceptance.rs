@@ -73,7 +73,11 @@ pub fn generate_acceptance_bundle(out_dir: &Path) -> Result<AcceptanceBundleResu
         &mut files,
     )?;
 
-    // 4. Write deterministic SHA256SUMS.txt covering every emitted file
+    // 4. Emit human-readable Markdown summary & mission CSV alongside JSON report
+    let summary_files = crate::report_md::write_markdown_and_csv_summaries(out_dir, &report)?;
+    files.extend(summary_files);
+
+    // 5. Write deterministic SHA256SUMS.txt covering every emitted file
     let manifest_path = write_sha256_manifest(out_dir, &files)?;
 
     Ok(AcceptanceBundleResult {
