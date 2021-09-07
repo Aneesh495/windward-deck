@@ -22,6 +22,7 @@ fn cli_dispatches_all_core_and_operator_subcommands() {
         vec!["windward", "calibrate", "--preset", "heli"],
         vec!["windward", "provenance"],
         vec!["windward", "hardware-profile"],
+        vec!["windward", "brief", "--aircraft", "wd208_caravaner", "--dep", "KPAE", "--dst", "KASE"],
     ];
 
     for argv in cmds {

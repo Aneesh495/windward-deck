@@ -1,5 +1,6 @@
 //! Unified `windward` operator CLI parsing and dispatch.
 
+pub mod cmd_brief;
 pub mod cmd_flight;
 pub mod cmd_lifecycle;
 pub mod cmd_world;
@@ -189,6 +190,21 @@ pub enum WindwardCommand {
         #[arg(long)]
         json: bool,
     },
+    /// Generate combined POH, W&B, performance, airway, taxi, METAR, and ATIS dispatch brief
+    Brief {
+        #[arg(long, default_value = "wd172_skycrest")]
+        aircraft: String,
+        #[arg(long, default_value = "KPAE")]
+        dep: String,
+        #[arg(long, default_value = "KSQL")]
+        dst: String,
+        #[arg(long, default_value_t = 9000.0)]
+        alt_ft: f64,
+        #[arg(long, default_value = "scattered_clouds")]
+        weather: String,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 pub fn dispatch(cli: WindwardCli) -> Result<(), String> {
@@ -272,5 +288,13 @@ pub fn dispatch(cli: WindwardCli) -> Result<(), String> {
         WindwardCommand::Calibrate { preset } => cmd_world::handle_calibrate(&preset),
         WindwardCommand::Provenance { json } => cmd_world::handle_provenance(json),
         WindwardCommand::HardwareProfile { json } => cmd_world::handle_hardware_profile(json),
+        WindwardCommand::Brief {
+            aircraft,
+            dep,
+            dst,
+            alt_ft,
+            weather,
+            json,
+        } => cmd_brief::handle_preflight_brief(&aircraft, &dep, &dst, alt_ft, &weather, json),
     }
 }
