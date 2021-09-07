@@ -1,0 +1,16 @@
+[package]
+name = "wd-weather"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Spatial 3D atmosphere, winds aloft, orographic ridge/wave soaring, freezing level, and AIRMET/SIGMET hazard scanner"
+
+[dependencies]
+wd-math = { path = "../wd-math" }
+wd-scenery = { path = "../wd-scenery" }
+wd-nav = { path = "../wd-nav" }
+wd-sim = { path = "../wd-sim" }
+serde = { workspace = true }
+
+[dev-dependencies]
+wd-aircraft = { path = "../wd-aircraft" }
