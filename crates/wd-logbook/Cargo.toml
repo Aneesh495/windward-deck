@@ -1,0 +1,18 @@
+[package]
+name = "wd-logbook"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "FAA Part 61 pilot logbook, hash-chained flight endorsements, currency audit, and ACS practical checkride grader"
+
+[dependencies]
+wd-aircraft = { path = "../wd-aircraft" }
+wd-missions = { path = "../wd-missions" }
+wd-sim = { path = "../wd-sim" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+chrono = { workspace = true }
+
+[dev-dependencies]
+wd-math = { path = "../wd-math" }
