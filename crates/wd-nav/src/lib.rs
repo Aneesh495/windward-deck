@@ -3,9 +3,11 @@
 pub mod airways;
 pub mod atis;
 pub mod flight_plan;
+pub mod fms;
 pub mod holding;
 pub mod navaids;
 pub mod procedures;
+pub mod procedures_ext;
 pub mod radio;
 
 pub use airways::{
@@ -14,6 +16,7 @@ pub use airways::{
 };
 pub use atis::AtisBroadcast;
 pub use flight_plan::{FlightPlan, LegProgress, NavLeg, NavWaypoint};
+pub use fms::{FlightManagementSystem, FmsGuidanceOutput};
 pub use holding::{
     compute_dme_arc_steer_deg, compute_vnav_required_vsi_fpm, HoldEntryProcedure,
     HoldTurnDirection, HoldingGuidance, HoldingPatternSpec,
@@ -23,6 +26,10 @@ pub use navaids::{
     RadioFrequencySet,
 };
 pub use procedures::{procedures_for_airport, ApproachProcedure, ProcedureLeg, ProcedureType};
+pub use procedures_ext::{
+    build_all_airport_msas, compute_quadrant_msa, terminal_procedures_for_airport, QuadrantMsa,
+    TerminalFixConstraint, TerminalProcKind, TerminalProcedureSpec,
+};
 pub use radio::{CdiState, NavComRadioStack, ToFromFlag, TransponderMode};
 
 use thiserror::Error;
