@@ -51,5 +51,7 @@ fn high_density_altitude_increases_takeoff_roll_and_reduces_hover_margin() {
         let livs = wd_aircraft::liveries_for_aircraft(&spec);
         assert!(!livs.is_empty());
         assert!(!livs[0].placard_limitations.is_empty());
+        let detail = wd_aircraft::generate_airframe_detail_parts(&spec);
+        assert_eq!(detail.len(), 3);
     }
 }
