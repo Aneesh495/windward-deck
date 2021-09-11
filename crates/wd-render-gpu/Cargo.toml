@@ -11,6 +11,7 @@ wd-aircraft = { path = "../wd-aircraft" }
 wd-sim = { path = "../wd-sim" }
 wd-scenery = { path = "../wd-scenery" }
 wd-cockpit = { path = "../wd-cockpit" }
+wd-atc = { path = "../wd-atc" }
 wgpu = { workspace = true }
 bytemuck = { workspace = true }
 pollster = "0.4"

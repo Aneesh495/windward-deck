@@ -113,6 +113,15 @@ pub fn append_cockpit_3d(
         [0.92, 0.92, 0.94, 1.0],
         [0.2, 0.4, 0.1, 0.0],
     );
+
+    crate::instruments_3d_overlay::append_cockpit_glass_avionics_3d(
+        verts,
+        inds,
+        ac_model,
+        state,
+        false,
+        state.bus_volts < 22.0 && state.bus_volts > 0.5,
+    );
 }
 
 fn append_oriented_box(
