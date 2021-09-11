@@ -19,6 +19,8 @@ pub struct UiPanelState {
     pub show_diagnostics: bool,
     pub show_nav_atis: bool,
     pub show_wb_systems: bool,
+    pub show_mfd: bool,
+    pub show_logbook: bool,
     pub route_dest_icao: String,
     pub selected_aircraft: Option<ShippedAircraftId>,
     pub selected_icao: String,
@@ -41,6 +43,8 @@ impl UiPanelState {
             show_diagnostics: false,
             show_nav_atis: false,
             show_wb_systems: false,
+            show_mfd: false,
+            show_logbook: false,
             route_dest_icao: "KSQL".into(),
             selected_aircraft: Some(ShippedAircraftId::Wd172Skycrest),
             selected_icao: session.airport.icao.clone(),
@@ -92,6 +96,8 @@ impl UiPanelState {
                 ui.toggle_value(&mut self.show_diagnostics, "Telemetry");
                 ui.toggle_value(&mut self.show_nav_atis, "Nav & ATIS");
                 ui.toggle_value(&mut self.show_wb_systems, "W&B & Failures");
+                ui.toggle_value(&mut self.show_mfd, "G1000 MFD");
+                ui.toggle_value(&mut self.show_logbook, "Logbook");
                 if session.mode == SessionMode::Mission {
                     ui.checkbox(&mut session.auto_pilot_assist, "Auto-Demo Pilot");
                 }
@@ -420,5 +426,12 @@ impl UiPanelState {
                     ui.checkbox(&mut session.sim.failures.pitot_blocked, "Inject Pitot Blockage");
                 });
         }
+
+        crate::mfd_and_logbook_ui::draw_mfd_and_logbook_windows(
+            ctx,
+            session,
+            &mut self.show_mfd,
+            &mut self.show_logbook,
+        );
     }
 }

@@ -14,9 +14,10 @@ use wd_atc::{
 };
 use wd_audio::{AudioMixTelemetry, ProceduralAudioEngine};
 use wd_cockpit::{
-    AccessibilitySettings, AvionicsSuite, CameraMode, ChecklistPhase, ChecklistState,
+    AccessibilitySettings, AvionicsSuite, CameraMode, CasManager, ChecklistPhase, ChecklistState,
     CockpitCamera, CockpitInstruments,
 };
+use wd_logbook::PilotLogbook;
 use wd_controls::{
     CalibrationWizard, ControlAxis, ControlBindingProfile, ControllerHealthMonitor,
     ControllerStatus, FlightRecorder, FlightReplay, HeadLookState,
@@ -80,6 +81,8 @@ pub struct SimulatorSession {
     pub checklist: ChecklistState,
     pub a11y: AccessibilitySettings,
     pub avionics: AvionicsSuite,
+    pub cas: CasManager,
+    pub logbook: PilotLogbook,
     pub radio_stack: NavComRadioStack,
     pub airway_network: AirwayNetwork,
     pub active_route: Option<RoutePlanSummary>,
@@ -228,6 +231,8 @@ impl SimulatorSession {
             checklist,
             a11y: AccessibilitySettings::default(),
             avionics,
+            cas: CasManager::default(),
+            logbook: PilotLogbook::new("Windward Pilot", "WD-PIC-001"),
             radio_stack,
             airway_network,
             active_route: None,
@@ -443,6 +448,7 @@ impl SimulatorSession {
                                     out.score,
                                     out.airborne_duration_s,
                                 );
+                                self.logbook.record_mission_outcome(&out, self.spec.family);
                                 self.last_debrief = Some(deb);
                                 self.last_mission_outcome = Some(out);
                             }
@@ -500,6 +506,9 @@ impl SimulatorSession {
         );
         self.checklist
             .update_from_sim(&self.spec, &state_clone, &tel_clone, &self.inputs);
+        let sys_fx = self.active_sim().last_systems_effects;
+        self.cas
+            .update(&self.spec, &state_clone, &tel_clone, sys_fx.as_ref());
         let ac_geo = self.airport.tangent_frame().ned_to_geo(pos_ned);
         let cdi = self.radio_stack.evaluate_nav1(ac_geo);
         self.avionics.nav1_ident = cdi.tuned_ident.unwrap_or_else(|| "---".into());

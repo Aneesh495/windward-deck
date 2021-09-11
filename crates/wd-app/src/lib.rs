@@ -2,6 +2,7 @@
 
 pub mod desktop;
 pub mod hud;
+pub mod mfd_and_logbook_ui;
 pub mod panels;
 pub mod session;
 
