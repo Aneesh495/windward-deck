@@ -19,6 +19,8 @@ members = [
     "crates/wd-cli",
     "crates/wd-weather",
     "crates/wd-logbook",
+    "crates/wd-training",
+    "crates/wd-telemetry",
 ]
 
 [workspace.package]
