@@ -1,0 +1,15 @@
+[package]
+name = "wd-telemetry"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Black-box Flight Data Recorder (FDR), Tacview ACMI 2.2 exporter, GDL90 EFB datastream encoder, and phase analyzer"
+
+[dependencies]
+wd-math = { path = "../wd-math" }
+wd-sim = { path = "../wd-sim" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+wd-aircraft = { path = "../wd-aircraft" }
