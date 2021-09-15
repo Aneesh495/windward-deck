@@ -34,4 +34,9 @@ fn procedural_audio_engine_synthesizes_wav_and_touchdown_chirp() {
     write_pcm_wav(&wav_path, &td_pcm, SAMPLE_RATE_HZ).unwrap();
     assert!(std::fs::metadata(&wav_path).unwrap().len() == 44 + (td_pcm.len() as u64) * 2);
     let _ = std::fs::remove_file(&wav_path);
+
+    let minimums = wd_audio::synthesize_callout_pcm(wd_audio::CockpitCalloutKind::DecisionHeightMinimums, 400);
+    assert!(minimums.len() > 4000);
+    let morse = wd_audio::synthesize_morse_ident_pcm(".. .- ... .");
+    assert!(morse.len() > 4000);
 }

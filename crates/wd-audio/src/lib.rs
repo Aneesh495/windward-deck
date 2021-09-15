@@ -1,5 +1,9 @@
 //! Procedural multi-harmonic aviation audio synthesis and deterministic WAV telemetry export.
 
+pub mod cockpit_voices;
+
+pub use cockpit_voices::{synthesize_callout_pcm, synthesize_morse_ident_pcm, CockpitCalloutKind};
+
 use serde::{Deserialize, Serialize};
 use std::f32::consts::TAU;
 use std::path::Path;
