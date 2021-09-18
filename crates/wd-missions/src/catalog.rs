@@ -92,7 +92,7 @@ impl MissionSpec {
     }
 }
 
-fn runway_gates_departure(icao: &str, dist1: f64, agl1: f64, dist2: f64, agl2: f64) -> Vec<WaypointGate> {
+pub(crate) fn runway_gates_departure(icao: &str, dist1: f64, agl1: f64, dist2: f64, agl2: f64) -> Vec<WaypointGate> {
     let ap = get_airport_by_icao(icao).unwrap();
     let rwy = ap.primary_runway();
     let hdg = rwy.end_a.heading_true_deg.to_radians();
@@ -118,7 +118,7 @@ fn runway_gates_departure(icao: &str, dist1: f64, agl1: f64, dist2: f64, agl2: f
     ]
 }
 
-fn runway_gate_approach(icao: &str, dist_before_m: f64, agl_m: f64) -> Vec<WaypointGate> {
+pub(crate) fn runway_gate_approach(icao: &str, dist_before_m: f64, agl_m: f64) -> Vec<WaypointGate> {
     let ap = get_airport_by_icao(icao).unwrap();
     let rwy = ap.primary_runway();
     let hdg = rwy.end_a.heading_true_deg.to_radians();
@@ -134,7 +134,7 @@ fn runway_gate_approach(icao: &str, dist_before_m: f64, agl_m: f64) -> Vec<Waypo
 }
 
 pub fn all_missions() -> Vec<MissionSpec> {
-    vec![
+    let base_missions_vec = vec![
         // 8 Flight School Lessons (including 3 true rotary-wing lessons across 2 models/profiles)
         MissionSpec {
             id: "L01_trainer_first_takeoff".into(),
@@ -666,7 +666,10 @@ pub fn all_missions() -> Vec<MissionSpec> {
             max_landing_sink_mps: 3.8,
             max_duration_s: 110.0,
         },
-    ]
+    ];
+    let mut base = base_missions_vec;
+    base.extend(crate::campaign_ext::extended_missions());
+    base
 }
 
 pub fn get_mission_by_id(id: &str) -> Result<MissionSpec, MissionError> {

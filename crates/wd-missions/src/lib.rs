@@ -1,5 +1,6 @@
 //! Flight school lessons, 24 authored campaign missions, evaluation, checkpointing, and pilot driver.
 
+pub mod campaign_ext;
 pub mod catalog;
 pub mod debrief;
 pub mod pilot;
