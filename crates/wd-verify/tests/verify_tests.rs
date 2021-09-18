@@ -32,5 +32,14 @@ fn full_g01_g06_acceptance_bundle_independent_verifier_and_six_negative_controls
         neg.results
     );
 
+    let ext = wd_verify::run_extended_cross_crate_verification().expect("extended soak check failed");
+    assert!(ext.corridor_fms_ok);
+    assert!(ext.soaring_ridge_ok);
+    assert!(ext.hv_avoid_curve_ok);
+    assert!(ext.fdr_acmi_ok);
+    assert_eq!(ext.training_drills_passed, 4);
+    assert!(ext.logbook_tamper_rejected);
+    assert!(ext.atc_tcas_ok);
+
     let _ = std::fs::remove_dir_all(&base);
 }
