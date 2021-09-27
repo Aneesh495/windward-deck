@@ -8,6 +8,7 @@
 
 pub mod atmosphere;
 pub mod geo;
+pub mod geodesy_ext;
 pub mod mat4;
 pub mod quat;
 pub mod table;
@@ -15,6 +16,9 @@ pub mod vec;
 
 pub use atmosphere::{AtmosphereSample, AtmosphereState, DrydenTurbulence, ThermalCell, WindField};
 pub use geo::{GeoPoint, LocalTangentFrame, RebaseFrame, WorldOrigin};
+pub use geodesy_ext::{
+    catmull_rom_vec3, interpolate_great_circle, rhumb_heading_and_nm, solar_ephemeris_deg,
+};
 pub use mat4::Mat4;
 pub use quat::{DMat3, DQuat, EulerAngles};
 pub use table::{ExtrapolationMode, Table1D, Table2D};
