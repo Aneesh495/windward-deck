@@ -9,6 +9,8 @@ fn cli_dispatches_all_core_and_operator_subcommands() {
 
     let fly_csv = base.join("fly.csv");
     let map_png = base.join("map.png");
+    let acmi_out = base.join("flight.acmi");
+    let gdl_out = base.join("flight.gdl90");
     let cmds = [
         vec!["windward", "fly", "--duration", "4", "--csv", fly_csv.to_str().unwrap()],
         vec!["windward", "mission", "--list"],
@@ -23,6 +25,10 @@ fn cli_dispatches_all_core_and_operator_subcommands() {
         vec!["windward", "provenance"],
         vec!["windward", "hardware-profile"],
         vec!["windward", "brief", "--aircraft", "wd208_caravaner", "--dep", "KPAE", "--dst", "KASE"],
+        vec!["windward", "export-acmi", "--duration", "3", "--out-acmi", acmi_out.to_str().unwrap(), "--out-gdl90", gdl_out.to_str().unwrap()],
+        vec!["windward", "drill"],
+        vec!["windward", "logbook"],
+        vec!["windward", "procedures", "--icao", "KASE"],
     ];
 
     for argv in cmds {

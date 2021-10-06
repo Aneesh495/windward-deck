@@ -1,6 +1,7 @@
 //! Unified `windward` operator CLI parsing and dispatch.
 
 pub mod cmd_brief;
+pub mod cmd_export_and_sim;
 pub mod cmd_flight;
 pub mod cmd_lifecycle;
 pub mod cmd_world;
@@ -205,6 +206,42 @@ pub enum WindwardCommand {
         #[arg(long)]
         json: bool,
     },
+    /// Export flight simulation run to Tacview ACMI 2.2, CSV FDR, and GDL90 binary stream
+    ExportAcmi {
+        #[arg(long, default_value = "wd172_skycrest")]
+        aircraft: String,
+        #[arg(long, default_value = "KPAE")]
+        airport: String,
+        #[arg(long, default_value_t = 6.0)]
+        duration: f64,
+        #[arg(long)]
+        out_acmi: PathBuf,
+        #[arg(long)]
+        out_csv: Option<PathBuf>,
+        #[arg(long)]
+        out_gdl90: Option<PathBuf>,
+    },
+    /// Execute scripted emergency drills (engine-out, autorotation, microburst escape, pitot blockage)
+    Drill {
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Audit hash-chained pilot logbook, Part 61 currency, and flight school syllabus
+    Logbook {
+        #[arg(long, default_value_t = true)]
+        sample_run: bool,
+        #[arg(long)]
+        json: bool,
+    },
+    /// List published SID, STAR, Missed Approach procedures and 25-NM Quadrant MSAs
+    Procedures {
+        #[arg(long, default_value = "KASE")]
+        icao: String,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 pub fn dispatch(cli: WindwardCli) -> Result<(), String> {
@@ -296,5 +333,25 @@ pub fn dispatch(cli: WindwardCli) -> Result<(), String> {
             weather,
             json,
         } => cmd_brief::handle_preflight_brief(&aircraft, &dep, &dst, alt_ft, &weather, json),
+        WindwardCommand::ExportAcmi {
+            aircraft,
+            airport,
+            duration,
+            out_acmi,
+            out_csv,
+            out_gdl90,
+        } => cmd_export_and_sim::handle_export_acmi(
+            &aircraft,
+            &airport,
+            duration,
+            &out_acmi,
+            out_csv.as_deref(),
+            out_gdl90.as_deref(),
+        ),
+        WindwardCommand::Drill { name, json } => cmd_export_and_sim::handle_drill(name.as_deref(), json),
+        WindwardCommand::Logbook { sample_run, json } => {
+            cmd_export_and_sim::handle_logbook_and_curriculum(sample_run, json)
+        }
+        WindwardCommand::Procedures { icao, json } => cmd_export_and_sim::handle_procedures(&icao, json),
     }
 }

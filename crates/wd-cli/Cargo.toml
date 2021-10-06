@@ -19,6 +19,10 @@ wd-cockpit = { path = "../wd-cockpit" }
 wd-missions = { path = "../wd-missions" }
 wd-nav = { path = "../wd-nav" }
 wd-atc = { path = "../wd-atc" }
+wd-weather = { path = "../wd-weather" }
+wd-logbook = { path = "../wd-logbook" }
+wd-training = { path = "../wd-training" }
+wd-telemetry = { path = "../wd-telemetry" }
 wd-audio = { path = "../wd-audio" }
 wd-render-soft = { path = "../wd-render-soft" }
 wd-render-gpu = { path = "../wd-render-gpu" }
