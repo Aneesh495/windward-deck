@@ -5,6 +5,7 @@ pub mod instruments_3d_overlay;
 pub mod renderer;
 pub mod runway_markings_and_traffic;
 pub mod scene;
+pub mod terrain_details;
 pub mod world_lighting;
 
 pub use renderer::{GpuAdapterMetadata, GpuFrameOutput, GpuRenderError, GpuRenderer};

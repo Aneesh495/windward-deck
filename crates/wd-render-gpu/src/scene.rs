@@ -405,6 +405,13 @@ pub fn build_scene_buffers_with_wind(
         rebase_n,
         rebase_e,
     );
+    crate::terrain_details::append_terminal_architecture_and_hazards(
+        &mut world_vertices,
+        &mut world_indices,
+        world,
+        rebase_n,
+        rebase_e,
+    );
     crate::world_lighting::append_airport_lighting_and_sky_stars(
         &mut world_vertices,
         &mut world_indices,
