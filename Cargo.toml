@@ -21,6 +21,8 @@ members = [
     "crates/wd-logbook",
     "crates/wd-training",
     "crates/wd-telemetry",
+    "crates/wd-dynamics-bench",
+    "crates/wd-dispatch",
 ]
 
 [workspace.package]

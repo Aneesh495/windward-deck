@@ -1,0 +1,12 @@
+[package]
+name = "wd-dynamics-bench"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Aerodynamic CL/CD polar extraction, climb excess-power sweep, rotor H/V ceiling sweep, and POH calibration suite"
+
+[dependencies]
+wd-math = { path = "../wd-math" }
+wd-aircraft = { path = "../wd-aircraft" }
+wd-sim = { path = "../wd-sim" }
+serde = { workspace = true }
