@@ -1,0 +1,16 @@
+[package]
+name = "wd-dispatch"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "FAA/ICAO flight dispatch release planner, automatic CG passenger/cargo loader, runway margin auditor, and ICAO FPL formatter"
+
+[dependencies]
+wd-math = { path = "../wd-math" }
+wd-aircraft = { path = "../wd-aircraft" }
+wd-scenery = { path = "../wd-scenery" }
+wd-nav = { path = "../wd-nav" }
+wd-weather = { path = "../wd-weather" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
