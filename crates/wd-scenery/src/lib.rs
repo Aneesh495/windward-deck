@@ -5,6 +5,7 @@ pub mod airports;
 pub mod chart;
 pub mod corridor;
 pub mod metar;
+pub mod ocean_and_tides;
 pub mod offline_map;
 pub mod props;
 pub mod streaming;
@@ -23,6 +24,7 @@ pub use corridor::{
     AirspaceClass, AirspaceVolume, CorridorWorld, HardwareProfileTier, HardwareSpecRecommendation,
 };
 pub use metar::MetarReport;
+pub use ocean_and_tides::MarineEnvironmentState;
 pub use offline_map::{render_offline_map_rgba, OfflineMapData, OfflineMapStyle};
 pub use props::{windsock_tip_offset_yup, PropKind, SceneryProp, WindsockPose};
 pub use streaming::{

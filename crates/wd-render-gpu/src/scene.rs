@@ -423,6 +423,19 @@ pub fn build_scene_buffers_with_wind(
         state.sim_time_s,
         ac_pos,
     );
+    let ground_y = world.elevation_at(state.pos_ned_m.x, state.pos_ned_m.y) as f32;
+    let is_rotor =
+        aircraft_asset.aircraft_id == "wd22_sparrowhawk" || aircraft_asset.aircraft_id == "wd412_alpine";
+    crate::wet_weather_and_particles::append_weather_and_wake_effects_3d(
+        &mut world_vertices,
+        &mut world_indices,
+        ac_pos,
+        ground_y,
+        11.0,
+        state,
+        lighting,
+        is_rotor,
+    );
 
     // 4. Soft volumetric-style cloud puffs around sky deck
     if lighting.cloud_coverage > 0.12 {

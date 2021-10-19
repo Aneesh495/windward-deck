@@ -110,3 +110,18 @@ fn metar_roundtrip_and_airport_props_windsock_clear_of_runway() {
     let tip = windsock_tip_offset_yup(&stiff_pose, 3.0);
     assert!(tip.x > 1.5, "270-deg wind should blow sock tip East (+x): {:?}", tip);
 }
+
+#[test]
+fn marine_environment_models_tides_waves_and_offshore_barge() {
+    let alaska = MarineEnvironmentState::for_region(RegionId::AlaskaFjord, 24.0, 3.1);
+    assert!(alaska.beaufort_scale >= 7);
+    assert!(alaska.significant_wave_height_m > 1.5);
+    assert!(alaska.barge_helipad_ned.is_some());
+    let z0 = alaska.wave_elevation_at(100.0, 200.0, 0.0);
+    let z1 = alaska.wave_elevation_at(100.0, 200.0, 2.5);
+    assert!((z1 - z0).abs() > 0.05);
+
+    let alpine = MarineEnvironmentState::for_region(RegionId::RockyMountainAlpine, 24.0, 3.1);
+    assert_eq!(alpine.significant_wave_height_m, 0.0);
+    assert!(alpine.barge_helipad_ned.is_none());
+}
