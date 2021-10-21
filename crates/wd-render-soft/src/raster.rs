@@ -280,6 +280,20 @@ impl SoftwareRenderer {
             }
         }
 
+        // Atmospheric cloud horizon band, rain streaks, and solar glint
+        let ground_y = world.elevation_at(state.pos_ned_m.x, state.pos_ned_m.y);
+        let agl_m = (-state.pos_ned_m.z - ground_y).max(0.0);
+        let _ = crate::shaders_and_particles::apply_soft_atmosphere_and_particles(
+            &mut self.rgba,
+            self.width,
+            self.height,
+            lighting,
+            state.sim_time_s,
+            instruments.ias_kt,
+            agl_m,
+            state.rotor_rpm > 1.0,
+        );
+
         // Crisp HUD / cockpit instrument readout overlay
         self.draw_hud_overlay(instruments, a11y, camera_mode);
         crate::cockpit_2d::draw_extended_software_cockpit(

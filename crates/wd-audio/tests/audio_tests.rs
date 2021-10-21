@@ -39,4 +39,35 @@ fn procedural_audio_engine_synthesizes_wav_and_touchdown_chirp() {
     assert!(minimums.len() > 4000);
     let morse = wd_audio::synthesize_morse_ident_pcm(".. .- ... .");
     assert!(morse.len() > 4000);
+
+    let mut dsp = wd_audio::AmbientCockpitDsp::new();
+    let quiet = dsp.synthesize_ambient_pcm(
+        &wd_audio::AmbientCockpitParams {
+            airspeed_kt: 55.0,
+            rain_intensity: 0.0,
+            flaps_in_transit: false,
+            gear_in_transit: false,
+            on_ground: false,
+            on_turf: false,
+            ground_speed_kt: 55.0,
+            rotorcraft: false,
+        },
+        4096,
+    );
+    let noisy = dsp.synthesize_ambient_pcm(
+        &wd_audio::AmbientCockpitParams {
+            airspeed_kt: 185.0,
+            rain_intensity: 0.9,
+            flaps_in_transit: true,
+            gear_in_transit: true,
+            on_ground: true,
+            on_turf: true,
+            ground_speed_kt: 50.0,
+            rotorcraft: false,
+        },
+        4096,
+    );
+    let rms_q: f32 = (quiet.iter().map(|&s| (s as f32).powi(2)).sum::<f32>() / quiet.len() as f32).sqrt();
+    let rms_n: f32 = (noisy.iter().map(|&s| (s as f32).powi(2)).sum::<f32>() / noisy.len() as f32).sqrt();
+    assert!(rms_n > rms_q * 1.4, "stormy turf+gear ambient RMS ({rms_n}) should exceed calm flight ({rms_q})");
 }

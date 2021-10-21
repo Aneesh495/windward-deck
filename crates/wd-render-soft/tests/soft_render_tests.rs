@@ -86,4 +86,11 @@ fn software_reference_renderer_produces_deterministic_frame_and_png() {
     f1.write_png(&png_path).unwrap();
     assert!(std::fs::metadata(&png_path).unwrap().len() > 500);
     let _ = std::fs::remove_file(&png_path);
+
+    let rain_wx = WeatherCondition::from_presets(WeatherPreset::RainMist, TimeOfDayPreset::Morning, 163.0);
+    let rain_light = rain_wx.compute_lighting();
+    let mut buf = f1.rgba.clone();
+    let st = wd_render_soft::apply_soft_atmosphere_and_particles(&mut buf, f1.width, f1.height, &rain_light, 4.2, 95.0, 5.0, true);
+    assert!(st.cloud_pixels_drawn > 100);
+    assert!(st.rain_streaks_drawn > 10);
 }
