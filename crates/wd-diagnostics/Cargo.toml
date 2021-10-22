@@ -1,0 +1,19 @@
+[package]
+name = "wd-diagnostics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Causal flight fault-tree root-cause analyzer, Monte-Carlo wind dispersion evaluator, stabilized approach auditor, and airframe fatigue accumulator"
+
+[dependencies]
+wd-math = { path = "../wd-math" }
+wd-aircraft = { path = "../wd-aircraft" }
+wd-scenery = { path = "../wd-scenery" }
+wd-sim = { path = "../wd-sim" }
+wd-controls = { path = "../wd-controls" }
+wd-logbook = { path = "../wd-logbook" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+rand = { workspace = true }
+rand_chacha = { workspace = true }

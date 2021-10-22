@@ -23,6 +23,7 @@ members = [
     "crates/wd-telemetry",
     "crates/wd-dynamics-bench",
     "crates/wd-dispatch",
+    "crates/wd-diagnostics",
 ]
 
 [workspace.package]
