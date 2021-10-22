@@ -32,4 +32,12 @@ fn dispatch_release_auto_loader_and_icao_fpl_work_across_regions() {
     .unwrap();
     assert!(!bad.release_approved);
     assert!(!bad.rejection_reasons.is_empty());
+
+    let spec = wd_aircraft::get_aircraft_by_id("wd750_meridian").unwrap();
+    let etp = analyze_diversion_and_etp(&spec, &rel);
+    assert!(etp.etp_distance_from_dep_nm > 100.0 && etp.etp_distance_from_dep_nm < etp.route_total_nm);
+    assert!(etp.recommended_alternate.is_some());
+    let compat = find_compatible_airports(&spec);
+    assert!(compat.iter().any(|a| a.icao == "KPAE"));
+    assert!(!compat.iter().any(|a| a.icao == "WN42"));
 }

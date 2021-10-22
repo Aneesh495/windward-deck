@@ -19,5 +19,9 @@ fn polar_sweeps_rotor_ceilings_and_poh_calibrations_all_pass() {
             let sw = sweep_rotorcraft_envelope(&spec, spec.mass.max_takeoff_mass_kg).unwrap();
             assert!(sw.max_ige_ceiling_ft >= 8000.0);
         }
+        let stab = evaluate_stability_and_trim_envelope(&spec, spec.mass.max_takeoff_mass_kg, 5000.0);
+        assert!(stab.longitudinally_stable, "{} failed longitudinal static stability", spec.id);
+        assert!(stab.directionally_stable, "{} failed directional stability", spec.id);
+        assert!(stab.nominal_crosswind_authority_kt >= 8.0);
     }
 }

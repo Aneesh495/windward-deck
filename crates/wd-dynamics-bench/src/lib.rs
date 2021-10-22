@@ -3,6 +3,7 @@
 pub mod comparator;
 pub mod polar_extractor;
 pub mod rotor_sweep;
+pub mod trim_and_stability;
 
 pub use comparator::{run_fleet_poh_calibration, FleetCalibrationCheck};
 pub use polar_extractor::{
@@ -12,4 +13,7 @@ pub use polar_extractor::{
 pub use rotor_sweep::{
     sweep_rotorcraft_envelope, AutorotationBucketPoint, RotorHoverCeilingPoint,
     RotorcraftPerformanceSweep,
+};
+pub use trim_and_stability::{
+    evaluate_stability_and_trim_envelope, ModalStabilityPoint, StabilityEnvelopeReport,
 };
