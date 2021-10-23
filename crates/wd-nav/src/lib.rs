@@ -6,6 +6,7 @@ pub mod flight_plan;
 pub mod fms;
 pub mod holding;
 pub mod navaids;
+pub mod performance_vnav;
 pub mod procedures;
 pub mod procedures_ext;
 pub mod radio;
@@ -24,6 +25,10 @@ pub use holding::{
 pub use navaids::{
     all_navaids, navaids_for_region, radio_frequencies_for_airport, NavaidKind, NavaidSpec,
     RadioFrequencySet,
+};
+pub use performance_vnav::{
+    compute_vnav_tod, evaluate_rnp_containment, optimize_cruise_altitude, CruiseAltitudeCandidate,
+    RnpContainmentStatus, VnavDescentProfile,
 };
 pub use procedures::{procedures_for_airport, ApproachProcedure, ProcedureLeg, ProcedureType};
 pub use procedures_ext::{

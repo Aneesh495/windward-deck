@@ -6,6 +6,7 @@ pub mod camera;
 pub mod checklist;
 pub mod instruments;
 pub mod mfd_pages;
+pub mod tcas_and_terrain_radar;
 
 pub use annunciator_logic::{CasManager, CasMessage, CasSeverity};
 pub use avionics::{AvionicsSuite, FlightDirectorCue, VSpeedBug};
@@ -16,4 +17,7 @@ pub use instruments::{
 };
 pub use mfd_pages::{
     compute_nearest_airports, EngineSystemPage, NearestAirportEntry, TripPerformanceSummary,
+};
+pub use tcas_and_terrain_radar::{
+    scan_forward_taws_radar, MfdTawsSweepReport, TawsBandColor, VsdTerrainSliceSample,
 };

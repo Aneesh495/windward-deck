@@ -46,4 +46,17 @@ fn vor_and_ils_cdi_glideslope_and_flight_plan_work_across_regions() {
 
     let procs = procedures_for_airport("KASE");
     assert_eq!(procs.len(), 2);
+
+    let tod = wd_nav::compute_vnav_tod(18_000.0, 8_000.0, 240.0, 3.0);
+    assert!(tod.top_of_descent_dist_before_fix_nm > 30.0 && tod.top_of_descent_dist_before_fix_nm < 36.0);
+    assert!(tod.required_vsi_fpm < -1100.0);
+
+    let opt = wd_nav::optimize_cruise_altitude(&spec, 250.0, 180.0, &WindField::default(), &wd_math::AtmosphereState::default());
+    assert!(!opt.is_empty());
+
+    let p0 = GeoPoint::new(47.90, -122.28, 0.0).unwrap();
+    let p1 = GeoPoint::new(48.90, -122.28, 0.0).unwrap();
+    let ac = GeoPoint::new(48.40, -122.28, 1000.0).unwrap();
+    let rnp = wd_nav::evaluate_rnp_containment(p0, p1, ac, 0.3);
+    assert!(!rnp.rnp_alert);
 }

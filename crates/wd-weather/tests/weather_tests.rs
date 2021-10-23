@@ -28,4 +28,17 @@ fn spatial_winds_aloft_soaring_lift_and_route_bulletins_work() {
         .unwrap();
     let brief = brief_route_weather(&plan.flight_plan, RegionId::RockyMountainAlpine, &wx);
     assert!(!brief.active_bulletins.is_empty());
+
+    let mwave = sample_mountain_wave_field(
+        RegionId::RockyMountainAlpine,
+        DVec3::new(2200.0, 1600.0, -3400.0),
+        38.0,
+        &world,
+    );
+    assert_eq!(mwave.severity, MountainWaveSeverity::SevereMountainWave);
+
+    let cells = build_radar_weather_cells(RegionId::PacificNorthwest, 0.85);
+    assert_eq!(cells.len(), 2);
+    let dbz = sample_radar_dbz_at(&cells, DVec3::new(14_500.0, 8_200.0, -3000.0));
+    assert!(dbz > 40.0);
 }

@@ -53,4 +53,10 @@ fn cockpit_instruments_checklist_and_camera_update_cleanly() {
     );
     let _view = pose.view_matrix();
     let _proj = pose.proj_matrix(16.0 / 9.0);
+
+    let kase = wd_scenery::get_airport_by_icao("KASE").unwrap();
+    let kase_world = wd_scenery::SceneryWorld::for_airport(kase);
+    let taws = wd_cockpit::scan_forward_taws_radar(&kase_world, wd_math::DVec3::new(0.0, 0.0, -3200.0), 156.0, -3.0, 15.0);
+    assert_eq!(taws.vsd_profile.len(), 16);
+    assert_eq!(taws.sector_bands.len(), 6);
 }
