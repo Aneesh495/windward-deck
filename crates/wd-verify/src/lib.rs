@@ -2,6 +2,7 @@
 
 pub mod acceptance;
 pub mod benchmarks;
+pub mod flight_engineering_gate;
 pub mod gates;
 pub mod invariants_math;
 pub mod neg_controls;
@@ -15,6 +16,9 @@ pub use benchmarks::{
     run_benchmark_suite, run_gpu_render_bench, run_headless_sim_bench, run_scenery_streaming_bench,
     run_soft_render_bench, GpuRenderBenchResult, HeadlessSimBenchResult, PerformanceSuiteReport,
     SceneryStreamingBenchResult, SoftRenderBenchResult,
+};
+pub use flight_engineering_gate::{
+    generate_engineering_artifacts, verify_engineering_artifacts, EngineeringBundleReport,
 };
 pub use gates::{run_all_gates, AcceptanceReport, GateResult};
 pub use invariants_math::{verify_math_and_table_invariants, MathInvariantsReport};

@@ -77,6 +77,10 @@ pub fn generate_acceptance_bundle(out_dir: &Path) -> Result<AcceptanceBundleResu
     let summary_files = crate::report_md::write_markdown_and_csv_summaries(out_dir, &report)?;
     files.extend(summary_files);
 
+    // 4b. Emit & seal cross-crate engineering, polar SVG, dispatch, and dispersion artifacts
+    let (eng_files, _eng_report) = crate::flight_engineering_gate::generate_engineering_artifacts(out_dir)?;
+    files.extend(eng_files);
+
     // 5. Write deterministic SHA256SUMS.txt covering every emitted file
     let manifest_path = write_sha256_manifest(out_dir, &files)?;
 

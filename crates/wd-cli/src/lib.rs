@@ -1,6 +1,7 @@
 //! Unified `windward` operator CLI parsing and dispatch.
 
 pub mod cmd_brief;
+pub mod cmd_engineering;
 pub mod cmd_export_and_sim;
 pub mod cmd_flight;
 pub mod cmd_lifecycle;
@@ -242,6 +243,68 @@ pub enum WindwardCommand {
         #[arg(long)]
         json: bool,
     },
+    /// Generate Part 135/GA flight dispatch release, CG load balance, ETP/PSR & ICAO FPL
+    Dispatch {
+        #[arg(long, default_value = "wd750_meridian")]
+        aircraft: String,
+        #[arg(long, default_value = "KPAE")]
+        dep: String,
+        #[arg(long, default_value = "PAJN")]
+        dst: String,
+        #[arg(long, default_value_t = 28_000.0)]
+        alt_ft: f64,
+        #[arg(long, default_value_t = 2400.0)]
+        payload_kg: f64,
+        #[arg(long, default_value_t = 0.90)]
+        fuel_frac: f64,
+        #[arg(long, default_value = "scattered_clouds")]
+        weather: String,
+        #[arg(long, default_value = "N750WD")]
+        callsign: String,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Extract aerodynamic CL/CD polar, excess power RoC curve, stability & POH checks
+    Polars {
+        #[arg(long, default_value = "wd172_skycrest")]
+        aircraft: String,
+        #[arg(long)]
+        mass_kg: Option<f64>,
+        #[arg(long)]
+        svg_out: Option<PathBuf>,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run seeded ChaCha8 Monte-Carlo crosswind approach touchdown dispersion sweep
+    Dispersion {
+        #[arg(long, default_value = "wd172_skycrest")]
+        aircraft: String,
+        #[arg(long, default_value = "KPAE")]
+        airport: String,
+        #[arg(long, default_value_t = 8)]
+        trials: usize,
+        #[arg(long, default_value_t = 10.0)]
+        crosswind_kt: f64,
+        #[arg(long, default_value_t = 4.5)]
+        gust_kt: f64,
+        #[arg(long, default_value_t = 49501)]
+        seed: u64,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Run telemetry fault-tree causal audit and Palmgren-Miner structural fatigue analysis
+    AuditTelemetry {
+        #[arg(long, default_value = "wd172_skycrest")]
+        aircraft: String,
+        #[arg(long, default_value = "KPAE")]
+        airport: String,
+        #[arg(long, default_value_t = 4.0)]
+        duration: f64,
+        #[arg(long)]
+        inject_failure: Option<String>,
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 pub fn dispatch(cli: WindwardCli) -> Result<(), String> {
@@ -353,5 +416,48 @@ pub fn dispatch(cli: WindwardCli) -> Result<(), String> {
             cmd_export_and_sim::handle_logbook_and_curriculum(sample_run, json)
         }
         WindwardCommand::Procedures { icao, json } => cmd_export_and_sim::handle_procedures(&icao, json),
+        WindwardCommand::Dispatch {
+            aircraft,
+            dep,
+            dst,
+            alt_ft,
+            payload_kg,
+            fuel_frac,
+            weather,
+            callsign,
+            json,
+        } => cmd_engineering::handle_dispatch(
+            &aircraft,
+            &dep,
+            &dst,
+            alt_ft,
+            payload_kg,
+            fuel_frac,
+            &weather,
+            &callsign,
+            json,
+        ),
+        WindwardCommand::Polars {
+            aircraft,
+            mass_kg,
+            svg_out,
+            json,
+        } => cmd_engineering::handle_polars(&aircraft, mass_kg, svg_out.as_deref(), json),
+        WindwardCommand::Dispersion {
+            aircraft,
+            airport,
+            trials,
+            crosswind_kt,
+            gust_kt,
+            seed,
+            json,
+        } => cmd_engineering::handle_dispersion(&aircraft, &airport, trials, crosswind_kt, gust_kt, seed, json),
+        WindwardCommand::AuditTelemetry {
+            aircraft,
+            airport,
+            duration,
+            inject_failure,
+            json,
+        } => cmd_engineering::handle_audit_telemetry(&aircraft, &airport, duration, inject_failure.as_deref(), json),
     }
 }

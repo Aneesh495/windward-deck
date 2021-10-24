@@ -23,4 +23,24 @@ fn syllabus_progression_cfi_coach_and_emergency_drills_all_succeed() {
         let out = run_emergency_drill(drill).unwrap();
         assert!(out.survived, "emergency drill {:?} failed: {:?}", drill, out);
     }
+
+    let mut sim_tel = Vec::new();
+    let base = wd_sim::FlightSimulator::new(
+        wd_aircraft::get_aircraft_by_id("wd172_skycrest").unwrap(),
+        wd_sim::SimProfile::Assisted,
+        wd_math::AtmosphereState::default(),
+        wd_math::WindField::default(),
+        1,
+    )
+    .unwrap();
+    let mut t = base.last_telemetry.clone();
+    t.altitude_msl_ft = 4520.0;
+    t.ias_kt = 96.0;
+    t.roll_deg = 44.5;
+    t.heading_true_deg = 182.0;
+    for _ in 0..20 {
+        sim_tel.push(t.clone());
+    }
+    let grade = grade_checkride_maneuver(CheckrideManeuverKind::SteepTurn45Deg, 4500.0, 95.0, 180.0, &sim_tel);
+    assert!(grade.passed, "ACS grade failed: {:?}", grade);
 }

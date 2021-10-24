@@ -25,10 +25,10 @@ fn full_g01_g06_acceptance_bundle_independent_verifier_and_six_negative_controls
 
     let neg = run_negative_controls_suite(&bundle_dir, &neg_dir)
         .expect("negative controls execution failed");
-    assert_eq!(neg.total_controls, 6);
+    assert_eq!(neg.total_controls, 8);
     assert!(
         neg.all_rejected,
-        "Expected all 6 semantic negative controls to be rejected: {:?}",
+        "Expected all 8 semantic negative controls to be rejected: {:?}",
         neg.results
     );
 

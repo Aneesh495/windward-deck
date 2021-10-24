@@ -28,6 +28,9 @@ wd-render-soft = { path = "../wd-render-soft" }
 wd-render-gpu = { path = "../wd-render-gpu" }
 wd-app = { path = "../wd-app" }
 wd-verify = { path = "../wd-verify" }
+wd-diagnostics = { path = "../wd-diagnostics" }
+wd-dispatch = { path = "../wd-dispatch" }
+wd-dynamics-bench = { path = "../wd-dynamics-bench" }
 clap = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

@@ -187,6 +187,9 @@ pub fn verify_acceptance_bundle(bundle_dir: &Path) -> Result<VerificationAuditSu
         return Err("Demo 2 replay deterministic re-simulation mismatch".into());
     }
 
+    // Independently verify engineering artifacts (POH, dispersion P95 lateral drift, polar SVG)
+    let _eng_audit = crate::flight_engineering_gate::verify_engineering_artifacts(bundle_dir)?;
+
     Ok(VerificationAuditSummary {
         verified_files_count: sums.len(),
         demo1_replay_ticks: r1_check.total_ticks,

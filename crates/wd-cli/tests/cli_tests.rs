@@ -29,6 +29,10 @@ fn cli_dispatches_all_core_and_operator_subcommands() {
         vec!["windward", "drill"],
         vec!["windward", "logbook"],
         vec!["windward", "procedures", "--icao", "KASE"],
+        vec!["windward", "dispatch", "--aircraft", "wd750_meridian", "--dep", "KPAE", "--dst", "PAJN"],
+        vec!["windward", "polars", "--aircraft", "wd172_skycrest"],
+        vec!["windward", "dispersion", "--aircraft", "wd172_skycrest", "--airport", "KPAE", "--trials", "4"],
+        vec!["windward", "audit-telemetry", "--aircraft", "wd22_sparrowhawk", "--airport", "CO88", "--inject-failure", "governor"],
     ];
 
     for argv in cmds {

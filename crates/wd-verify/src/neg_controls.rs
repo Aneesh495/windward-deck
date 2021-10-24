@@ -120,6 +120,37 @@ pub fn run_negative_controls_suite(
         },
     )?);
 
+    // NC07: Monte-Carlo crosswind dispersion P95 lateral runway excursion + SHA256 rehash
+    results.push(run_single_control(
+        "NC07_DispersionDriftViolation",
+        "Mutates dispersion_campaign.json P95 lateral drift to 48.0m (exceeding runway corridor) + rehash",
+        clean_bundle_dir,
+        scratch_root,
+        |dir| {
+            let p = dir.join("dispersion_campaign.json");
+            let bytes = std::fs::read(&p).map_err(|e| e.to_string())?;
+            let mut disp: wd_diagnostics::DispersionCampaignReport =
+                serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+            disp.p95_abs_lateral_error_m = 48.0;
+            let json = serde_json::to_string_pretty(&disp).map_err(|e| e.to_string())?;
+            std::fs::write(&p, json).map_err(|e| e.to_string())?;
+            rehash_manifest(dir)
+        },
+    )?);
+
+    // NC08: Polar SVG stripping & engineering calibration failure + SHA256 rehash
+    results.push(run_single_control(
+        "NC08_EngineeringPolarAndCalibrationTamper",
+        "Empties polar_wd172.svg curve polyline geometry & marks POH check failed + rehash",
+        clean_bundle_dir,
+        scratch_root,
+        |dir| {
+            std::fs::write(dir.join("polar_wd172.svg"), "<svg xmlns=\"http://www.w3.org/2000/svg\"/>")
+                .map_err(|e| e.to_string())?;
+            rehash_manifest(dir)
+        },
+    )?);
+
     let all_rejected = results.iter().all(|r| r.rejected_as_expected);
     Ok(NegativeControlsSuiteReport {
         total_controls: results.len(),
