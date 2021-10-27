@@ -33,4 +33,9 @@ fn fdr_acmi_gdl90_and_phase_analyzer_produce_valid_outputs() {
     let sum = summarize_fdr(&fdr.samples);
     assert!(sum.total_duration_s >= 3.5);
     assert!(sum.total_fuel_burned_kg > 0.0);
+
+    let prof = profile_fdr_energy_envelope(&fdr);
+    assert!(prof.peak_specific_energy_m > 800.0);
+    let kml = export_fdr_kml(&fdr, "Test Sortie");
+    assert!(kml.contains("<LineString>") && kml.contains("<coordinates>"));
 }

@@ -57,4 +57,10 @@ fn simulator_session_runs_mission_disconnect_recovery_and_replay() {
     assert!(taxi.spoken_text.contains("taxi"));
     let _to = sess.request_atc_takeoff();
     assert_eq!(sess.traffic_mgr.traffic.len(), 3);
+
+    let mut efb = wd_app::panels_and_hud_ext::EfbCachedState::default();
+    efb.destination_icao = "PAJN".into();
+    efb.recompute_for_session(&sess);
+    assert!(efb.release.is_some());
+    assert!(efb.stability.as_ref().unwrap().longitudinally_stable);
 }

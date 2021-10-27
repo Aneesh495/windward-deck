@@ -35,6 +35,10 @@ fn pilot_logbook_hash_chain_currency_and_acs_checkride_examiner_work() {
     }
     let rep = exam.finalize();
     assert!(rep.passed);
+
+    let qual = evaluate_pilot_qualifications(&lb);
+    assert!(qual.chain_verified);
+    assert!(qual.earned_count >= 5);
 }
 
 trait ZeroHelper {

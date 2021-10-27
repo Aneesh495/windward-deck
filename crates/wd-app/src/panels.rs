@@ -21,6 +21,8 @@ pub struct UiPanelState {
     pub show_wb_systems: bool,
     pub show_mfd: bool,
     pub show_logbook: bool,
+    pub show_efb: bool,
+    pub efb_cache: crate::panels_and_hud_ext::EfbCachedState,
     pub route_dest_icao: String,
     pub selected_aircraft: Option<ShippedAircraftId>,
     pub selected_icao: String,
@@ -45,6 +47,8 @@ impl UiPanelState {
             show_wb_systems: false,
             show_mfd: false,
             show_logbook: false,
+            show_efb: false,
+            efb_cache: crate::panels_and_hud_ext::EfbCachedState::default(),
             route_dest_icao: "KSQL".into(),
             selected_aircraft: Some(ShippedAircraftId::Wd172Skycrest),
             selected_icao: session.airport.icao.clone(),
@@ -98,6 +102,7 @@ impl UiPanelState {
                 ui.toggle_value(&mut self.show_wb_systems, "W&B & Failures");
                 ui.toggle_value(&mut self.show_mfd, "G1000 MFD");
                 ui.toggle_value(&mut self.show_logbook, "Logbook");
+                ui.toggle_value(&mut self.show_efb, "EFB & TAWS");
                 if session.mode == SessionMode::Mission {
                     ui.checkbox(&mut session.auto_pilot_assist, "Auto-Demo Pilot");
                 }
@@ -432,6 +437,12 @@ impl UiPanelState {
             session,
             &mut self.show_mfd,
             &mut self.show_logbook,
+        );
+        crate::panels_and_hud_ext::draw_efb_and_taws_window(
+            ctx,
+            &mut self.show_efb,
+            session,
+            &mut self.efb_cache,
         );
     }
 }

@@ -43,4 +43,15 @@ fn atc_clearances_closed_pattern_and_tcas_advisories_work() {
         tcas.level,
         TcasLevel::ResolutionClimbRa | TcasLevel::ResolutionDescendRa | TcasLevel::TrafficAdvisoryTa
     ));
+
+    let vec_cmd = compute_tracon_approach_vector(
+        "N172WD",
+        &ap,
+        &rwy.end_a,
+        DVec3::new(rwy.end_a.threshold_north_m - 10_000.0, rwy.end_a.threshold_east_m + 3500.0, -900.0),
+        true,
+    );
+    assert!(vec_cmd.clearance_phraseology.contains("N172WD"));
+    let sep = evaluate_terminal_separation(&[DVec3::new(0.0, 0.0, -1000.0), DVec3::new(400.0, 0.0, -1000.0)]);
+    assert!(sep.loss_of_separation);
 }

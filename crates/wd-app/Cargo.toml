@@ -22,6 +22,9 @@ wd-atc = { path = "../wd-atc" }
 wd-weather = { path = "../wd-weather" }
 wd-logbook = { path = "../wd-logbook" }
 wd-audio = { path = "../wd-audio" }
+wd-diagnostics = { path = "../wd-diagnostics" }
+wd-dispatch = { path = "../wd-dispatch" }
+wd-dynamics-bench = { path = "../wd-dynamics-bench" }
 wd-render-gpu = { path = "../wd-render-gpu" }
 wd-render-soft = { path = "../wd-render-soft" }
 wgpu = { workspace = true }
