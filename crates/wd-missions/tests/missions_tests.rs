@@ -114,4 +114,14 @@ fn flight_debrief_tracker_grades_stabilized_mission() {
     assert_eq!(debrief.mission_id, "L01_trainer_first_takeoff");
     assert!(matches!(debrief.overall_grade.as_str(), "A+" | "A" | "B"));
     assert!(debrief.fuel_burned_kg > 0.0);
+
+    let custom_fw = build_custom_circuit_mission(&CustomSortieRequest::default()).unwrap();
+    assert_eq!(custom_fw.gates.len(), 4);
+    let custom_heli = build_custom_circuit_mission(&CustomSortieRequest {
+        aircraft_id: wd_aircraft::ShippedAircraftId::Wd412Alpine,
+        departure_icao: "CO88".into(),
+        ..CustomSortieRequest::default()
+    })
+    .unwrap();
+    assert_eq!(custom_heli.gates.len(), 3);
 }

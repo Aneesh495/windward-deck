@@ -127,4 +127,16 @@ fn hotas_preset_templates_validate_and_replay_seeks_via_keyframe() {
     let sought = replay.seek_to_tick(300, &terrain).unwrap();
     let diff = (sought.state.pos_ned_m - expected_mid.unwrap()).length();
     assert!(diff < 1e-6, "keyframe replay seek drift {} m", diff);
+
+    let sim_tel = wd_sim::FlightSimulator::new(
+        get_aircraft_by_id(ShippedAircraftId::Wd172Skycrest.as_str()).unwrap(),
+        SimProfile::Assisted,
+        AtmosphereState::default(),
+        WindField::default(),
+        1,
+    )
+    .unwrap()
+    .last_telemetry;
+    let ffb = wd_controls::compute_force_feedback(&sim_tel, 0.05, 129.0, false);
+    assert!(ffb.spring_stiffness_pitch >= 0.18);
 }

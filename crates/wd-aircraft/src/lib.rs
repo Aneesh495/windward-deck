@@ -8,6 +8,7 @@ pub mod flight_manual;
 pub mod gltf;
 pub mod livery;
 pub mod schema;
+pub mod systems_specs;
 pub mod weight_balance;
 
 pub use airframe_mesh::{
@@ -29,6 +30,10 @@ pub use schema::{
     AeroTables, AircraftError, AircraftFamily, AircraftSpec, CockpitLimits, ConfigVersion,
     ElectricalSpec, EngineKind, FuelSpec, GearPointSpec, LandingGearSpec, MassInertiaSpec,
     PropulsionSpec, ProvenanceRecord, RotorSpec,
+};
+pub use systems_specs::{
+    engine_thermal_limits_for, evaluate_engine_thermal_state, EngineHealthBand,
+    EngineThermalLimits, EngineThermalReadout,
 };
 pub use weight_balance::{
     compute_performance_card, CgLimits, LoadingStation, PerformanceCard, WeightBalanceEvaluation,

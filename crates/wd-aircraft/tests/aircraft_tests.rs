@@ -30,3 +30,15 @@ fn invalid_aircraft_config_is_rejected_before_mutation() {
     missing_rotor.rotor = None;
     assert!(missing_rotor.validate().is_err());
 }
+
+#[test]
+fn powerplant_thermal_limits_evaluate_across_all_families() {
+    for spec in all_aircraft() {
+        let cruise = evaluate_engine_thermal_state(&spec, 0.72, 15.0, 120.0, 0.90);
+        assert_eq!(cruise.health_band, EngineHealthBand::NormalGreenArc);
+        if spec.family != AircraftFamily::Glider {
+            let overtemp = evaluate_engine_thermal_state(&spec, 1.15, 42.0, 45.0, 0.75);
+            assert!(overtemp.egt_or_itt_c > cruise.egt_or_itt_c);
+        }
+    }
+}
