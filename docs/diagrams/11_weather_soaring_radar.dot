@@ -1,0 +1,17 @@
+digraph WeatherSoaringRadar {
+  rankdir=TB;
+  node [shape=box, style="rounded,filled", fillcolor="#ecfeff", color="#0e7490", fontname="Helvetica"];
+  edge [color="#0e7490", fontname="Helvetica"];
+
+  wx [label="WeatherCondition\n(METAR + ISA + Surface Wind)"];
+  met [label="SpatialWeatherField\n(Winds Aloft + Freezing Level)"];
+  soar [label="SoaringLiftSample\n(Ridge Slope + Thermals)"];
+  wave [label="MountainWaveSample\n(Lee Wave + Rotor Shear)"];
+  rad [label="RadarWeatherCell\n(Gaussian dBZ Sweep)"];
+  sim [label="wd-sim Aerodynamics\n& wd-cockpit MFD TAWS/Radar"];
+
+  wx -> met;
+  met -> soar -> sim;
+  met -> wave -> sim;
+  wx -> rad -> sim;
+}

@@ -1,0 +1,17 @@
+digraph VerificationRelease {
+  rankdir=LR;
+  node [shape=box, style="rounded,filled", fillcolor="#f0fdf4", color="#15803d", fontname="Helvetica"];
+  edge [color="#15803d", fontname="Helvetica"];
+
+  gates [label="run_all_gates\n(G01-G06 + 36 Missions)"];
+  eng [label="flight_engineering_gate\n(POH + Dispatch + Dispersion)"];
+  bundle [label="Acceptance Bundle\n(PNG + WAV + Replay + SHA256SUMS)"];
+  verify [label="verify_acceptance_bundle\n(Hash + Replay Re-Sim + Physics)"];
+  nc [label="8 Semantic Negative Controls\n(NC01..NC08 Must Reject)"];
+  rel [label="windward release\n(v0.1.0 Tarball + GH Release)"];
+
+  gates -> bundle;
+  eng -> bundle;
+  bundle -> verify -> rel;
+  bundle -> nc -> verify;
+}

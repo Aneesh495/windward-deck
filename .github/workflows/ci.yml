@@ -1,0 +1,57 @@
+name: Windward Deck CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  docs-and-diagrams:
+    name: Docs Lint and Diagrams
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Graphviz
+        run: sudo apt-get update && sudo apt-get install -y graphviz
+      - name: Lint documentation formatting
+        run: python3 scripts/lint_docs.py
+      - name: Verify architecture diagrams render cleanly
+        run: python3 scripts/render_diagrams.py
+
+  build-test-verify:
+    name: Build, Test, Acceptance & Verify (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux desktop & Vulkan build deps
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev libx11-dev libvulkan-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build release workspace
+        run: cargo build --workspace --release
+      - name: Run full release test suite
+        run: cargo test --workspace --release
+      - name: Run required fixed-wing & rotorcraft demonstrations
+        run: ./target/release/windward demo --out-dir evidence/demo
+      - name: Generate and independently verify G01-G06 acceptance bundle + 8 negative controls
+        run: |
+          ./target/release/windward acceptance --out-dir evidence/acceptance
+          ./target/release/windward verify --bundle evidence/acceptance --out evidence/verification_report.json
+          ./target/release/windward neg-controls --bundle evidence/acceptance --out evidence/negative_controls.json
+      - name: Upload verified acceptance summary
+        uses: actions/upload-artifact@v4
+        with:
+          name: windward-acceptance-${{ matrix.os }}
+          path: |
+            evidence/acceptance/acceptance_summary.md
+            evidence/acceptance/SHA256SUMS.txt
+            evidence/verification_report.json
+            evidence/negative_controls.json

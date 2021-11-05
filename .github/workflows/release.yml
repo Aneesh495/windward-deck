@@ -1,0 +1,53 @@
+name: Windward Deck Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-release-artifacts:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target_label: x86_64-unknown-linux-gnu
+          - os: macos-latest
+            target_label: aarch64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux desktop & Vulkan build deps
+        if: matrix.os == 'ubuntu-latest'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev libxkbcommon-dev libwayland-dev libx11-dev libvulkan-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Lint documentation before release
+        run: python3 scripts/lint_docs.py
+      - name: Build release binaries
+        run: cargo build --workspace --release
+      - name: Run full workspace release tests
+        run: cargo test --workspace --release
+      - name: Stage release bundle with verified acceptance evidence
+        run: |
+          mkdir -p upload_assets
+          ./target/release/windward release --tag "${GITHUB_REF_NAME}" --out-dir dist_pkg/release
+          tar -czf "upload_assets/windward-deck-${GITHUB_REF_NAME}-${{ matrix.target_label }}.tar.gz" -C dist_pkg release
+          if [ "${{ matrix.os }}" = "macos-latest" ]; then
+            cp dist_pkg/release/acceptance/acceptance_summary.md upload_assets/acceptance_summary.md
+            cp dist_pkg/release/RELEASE_NOTES.md upload_assets/RELEASE_NOTES.md
+          fi
+          (cd upload_assets && (shasum -a 256 * || sha256sum *) > "SHA256SUMS-${{ matrix.target_label }}.txt")
+      - name: Publish assets to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            upload_assets/*.tar.gz
+            upload_assets/SHA256SUMS-*.txt
+            upload_assets/acceptance_summary.md
+            upload_assets/RELEASE_NOTES.md
+          generate_release_notes: true

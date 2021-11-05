@@ -1,0 +1,17 @@
+digraph DiagnosticsDispersion {
+  rankdir=TB;
+  node [shape=box, style="rounded,filled", fillcolor="#fef2f2", color="#b91c1c", fontname="Helvetica"];
+  edge [color="#b91c1c", fontname="Helvetica"];
+
+  tel [label="SimTelemetry + Systems +\nFailureState Stream"];
+  ft [label="Causal Fault-Tree Engine\n(6 Root-Cause Domains)"];
+  fat [label="Palmgren-Miner Fatigue\n(Spar / Gear / Drive)"];
+  stab [label="Stabilized Approach Gates\n(1000 / 500 / 200 ft AGL)"];
+  mc [label="ChaCha8 Monte-Carlo Sweep\n(Crosswind & Gust Trials)"];
+  rep [label="FaultTree + Fatigue +\nDispersionCampaignReport"];
+
+  tel -> ft -> rep;
+  tel -> fat -> rep;
+  tel -> stab -> rep;
+  mc -> rep;
+}

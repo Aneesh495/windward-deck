@@ -1,0 +1,15 @@
+digraph DispatchDynamicsBench {
+  rankdir=LR;
+  node [shape=box, style="rounded,filled", fillcolor="#fefce8", color="#a16207", fontname="Helvetica"];
+  edge [color="#a16207", fontname="Helvetica"];
+
+  spec [label="AircraftSpec\n(Tables + Mass + Fuel)"];
+  polar [label="wd-dynamics-bench\n(Polar + Stability + Rotor H/V)"];
+  svg [label="polar_*.svg\n& POH Calibrations"];
+  load [label="auto_balance_payload\n(CG Envelope & MTOW)"];
+  rel [label="build_dispatch_release\n(Runway 1.25/1.67 + Airways)"];
+  etp [label="analyze_diversion_and_etp\n(ETP / PSR / Alternates + FPL)"];
+
+  spec -> polar -> svg;
+  spec -> load -> rel -> etp;
+}

@@ -1,0 +1,18 @@
+digraph AtcTcasFlow {
+  rankdir=LR;
+  node [shape=box, style="rounded,filled", fillcolor="#f0f9ff", color="#0369a1", fontname="Helvetica"];
+  edge [color="#0369a1", fontname="Helvetica"];
+
+  ap [label="AirportSpec Runways\n& RadioFrequencies"];
+  ai [label="AiTrafficManager\n(Pattern Legs + Speed)"];
+  inc [label="RunwayIncursionDetector\n(Threshold / Hold-Short)"];
+  tcas [label="TcasConflictEngine\n(Tau + Vertical Separation)"];
+  phrase [label="AtcPhraseology\n(Clearances + Hand-offs)"];
+  out [label="wd-cockpit CAS/TA-RA\n& wd-audio Chimes"];
+
+  ap -> ai;
+  ap -> phrase;
+  ai -> inc -> out;
+  ai -> tcas -> out;
+  phrase -> out;
+}
