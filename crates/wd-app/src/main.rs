@@ -23,11 +23,15 @@ struct Args {
 
 fn main() {
     let args = Args::parse();
-    let aircraft_id = ShippedAircraftId::ALL
+    let normalized = args.aircraft.trim().to_ascii_lowercase();
+    let Some(aircraft_id) = ShippedAircraftId::ALL
         .iter()
         .copied()
-        .find(|id| id.as_str() == args.aircraft)
-        .unwrap_or(ShippedAircraftId::Wd172Skycrest);
+        .find(|id| id.as_str() == normalized)
+    else {
+        eprintln!("Windward Deck Desktop: unknown aircraft id '{}'", args.aircraft);
+        std::process::exit(1);
+    };
 
     let cfg = DesktopLaunchConfig {
         aircraft_id,
